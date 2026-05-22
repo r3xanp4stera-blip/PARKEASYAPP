@@ -1,0 +1,593 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+* { 
+    font-family: 'Inter', sans-serif;
+    box-sizing: border-box;
+}
+
+/* Respect user's motion preferences */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+body {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+    min-height: 100vh;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* Focus visible for keyboard navigation */
+:focus-visible {
+    outline: 3px solid #3b82f6;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* Remove default focus for mouse users, keep for keyboard */
+:focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* Skip link for keyboard users */
+.skip-link {
+    position: absolute;
+    top: -40px;
+    left: 0;
+    background: #3b82f6;
+    color: white;
+    padding: 8px 16px;
+    z-index: 10000;
+    transition: top 0.3s;
+}
+
+.skip-link:focus {
+    top: 0;
+}
+
+.glass {
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.dark .glass {
+    background: rgba(30, 41, 59, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.15);
+}
+
+.glass-dark {
+    background: rgba(30, 41, 59, 0.8);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.spot-available { background: linear-gradient(135deg, #10b981, #059669); }
+.spot-occupied { background: linear-gradient(135deg, #ef4444, #dc2626); }
+.spot-reserved { background: linear-gradient(135deg, #f59e0b, #d97706); }
+
+.parking-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: 10px;
+}
+
+.parking-spot {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+}
+
+.parking-spot:hover { 
+    transform: scale(1.05); 
+    box-shadow: 0 10px 25px rgba(0,0,0,0.3); 
+}
+
+.parking-spot.selected { 
+    box-shadow: 0 0 0 3px #3b82f6; 
+}
+
+.live-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: rgba(16, 185, 129, 0.15);
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #10b981;
+}
+
+.live-dot {
+    width: 6px;
+    height: 6px;
+    background: #10b981;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 16px 24px;
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    z-index: 9999;
+    transform: translateX(120%);
+    transition: transform 0.3s ease;
+    max-width: 400px;
+}
+
+.toast.show { transform: translateX(0); }
+.toast.success { border-left: 4px solid #10b981; }
+.toast.error { border-left: 4px solid #ef4444; }
+
+.page { 
+    display: none; 
+    width: 100%;
+}
+.page.active { 
+    display: block; 
+}
+.page.active.flex-page {
+    display: flex;
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+
+.nav-link.active {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    color: white;
+}
+
+/* ========== HCI ACCESSIBILITY IMPROVEMENTS ========== */
+
+/* Minimum touch target size (44x44px per WCAG 2.1) */
+button, 
+.bottom-nav-item,
+.nav-link,
+.parking-spot,
+[role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+}
+
+/* Button hover and active states for better feedback */
+button:not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+button:not(:disabled):active {
+    transform: translateY(0);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Loading state for buttons */
+button.is-loading {
+    position: relative;
+    color: transparent !important;
+    pointer-events: none;
+}
+
+button.is-loading::after {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    top: 50%;
+    left: 50%;
+    margin-left: -10px;
+    margin-top: -10px;
+    border: 2px solid transparent;
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: button-spin 0.6s linear infinite;
+}
+
+@keyframes button-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Form validation styles */
+.input-error {
+    border-color: #ef4444 !important;
+    background-color: rgba(239, 68, 68, 0.1) !important;
+}
+
+.input-error:focus {
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.3) !important;
+}
+
+.error-message {
+    color: #ef4444;
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+/* Skeleton loading screens */
+.skeleton {
+    background: linear-gradient(90deg, 
+        rgba(148, 163, 184, 0.2) 25%, 
+        rgba(148, 163, 184, 0.4) 50%, 
+        rgba(148, 163, 184, 0.2) 75%);
+    background-size: 200% 100%;
+    animation: skeleton-loading 1.5s ease-in-out infinite;
+    border-radius: 4px;
+}
+
+.dark .skeleton {
+    background: linear-gradient(90deg, 
+        rgba(30, 41, 59, 0.8) 25%, 
+        rgba(51, 65, 85, 0.9) 50%, 
+        rgba(30, 41, 59, 0.8) 75%);
+    background-size: 200% 100%;
+}
+
+@keyframes skeleton-loading {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+    .glass {
+        border-width: 2px;
+        border-color: currentColor;
+    }
+    
+    .bottom-nav {
+        border-top-width: 2px;
+    }
+    
+    button {
+        border: 2px solid currentColor;
+    }
+}
+
+/* Screen reader only text */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+#map { 
+    width: 100%; 
+    height: 100%; 
+    z-index: 1; 
+}
+
+#hero-map { 
+    width: 100%; 
+    height: 100%; 
+    min-height: 192px;
+    z-index: 1; 
+}
+
+.leaflet-div-icon { 
+    background: transparent !important; 
+    border: none !important; 
+}
+
+/* ========== MOBILE APP STYLES ========== */
+
+/* App Container */
+.app-mobile {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+
+/* App Content Area */
+.app-content {
+    padding-top: 70px;
+    padding-bottom: 80px;
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+
+/* Login page doesn't need top padding (no header) */
+.app-content.no-header {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* More breathing room for cards */
+.space-y-3 > * + * {
+    margin-top: 1rem !important;
+}
+
+/* Cleaner section spacing */
+.px-4 {
+    padding-left: 1.25rem !important;
+    padding-right: 1.25rem !important;
+}
+
+/* Subtle card hover lift */
+.bg-white.rounded-2xl {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bg-white.rounded-2xl:hover {
+    transform: translateY(-2px);
+}
+
+/* Pull to Refresh */
+.pull-indicator {
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%) translateY(0);
+    opacity: 0;
+    z-index: 40;
+    transition: opacity 0.2s ease;
+}
+
+.pull-indicator .spinner {
+    width: 30px;
+    height: 30px;
+    border-width: 3px;
+}
+
+/* Bottom Navigation - Cleaner */
+.bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(15, 23, 42, 0.98);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    justify-content: space-around;
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+    z-index: 50;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.1);
+}
+
+.bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 16px;
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    border-radius: 12px;
+    min-width: 60px;
+}
+
+.bottom-nav-item i {
+    font-size: 18px;
+    transition: transform 0.2s ease;
+}
+
+.bottom-nav-item.active {
+    color: #3b82f6;
+    background: rgba(59, 130, 246, 0.15);
+}
+
+.bottom-nav-item.active i {
+    transform: translateY(-1px);
+}
+
+.bottom-nav-item:active {
+    transform: scale(0.95);
+}
+
+/* Mobile Header */
+@media (max-width: 768px) {
+    header {
+        padding-top: calc(8px + env(safe-area-inset-top)) !important;
+        padding-bottom: 8px !important;
+    }
+    
+    header nav {
+        display: none !important;
+    }
+    
+    .desktop-only {
+        display: none !important;
+    }
+}
+
+@media (min-width: 769px) {
+    .bottom-nav {
+        display: none;
+    }
+    
+    .app-content {
+        padding-bottom: 20px;
+    }
+}
+
+/* Touch Improvements */
+button, a, .parking-spot {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+button:active, .parking-spot:active {
+    transform: scale(0.98);
+}
+
+/* Smoother Scrolling */
+* {
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Prevent text selection on UI elements */
+header, .bottom-nav, button {
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* Page Transitions */
+.page {
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    display: none;
+}
+
+.page.active {
+    opacity: 1;
+    transform: translateY(0);
+    display: block;
+}
+
+/* Mobile Card Improvements */
+@media (max-width: 768px) {
+    .glass {
+        margin: 0 -4px;
+        border-radius: 16px;
+    }
+    
+    .parking-grid {
+        grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+        gap: 8px;
+    }
+    
+    .parking-spot {
+        border-radius: 8px;
+    }
+    
+    .parking-spot i {
+        font-size: 16px;
+    }
+    
+    .parking-spot span {
+        font-size: 10px;
+    }
+}
+
+/* Status Bar for iOS */
+@supports (-webkit-touch-callout: none) {
+    .app-mobile {
+        min-height: -webkit-fill-available;
+    }
+}
+
+/* ========== ROLE-SPECIFIC ACCENTS ========== */
+/* Simplified: Only active nav items and primary buttons change per role */
+
+/* USER - Blue accent (default) */
+.role-user .bottom-nav-item.active {
+    color: #3b82f6;
+    background: rgba(59, 130, 246, 0.1);
+}
+
+/* EMPLOYEE - Green accent */
+.role-employee .bottom-nav-item.active {
+    color: #22c55e;
+    background: rgba(34, 197, 94, 0.1);
+}
+.role-employee .nav-link.active {
+    background: rgba(34, 197, 94, 0.2);
+    color: #22c55e;
+}
+
+/* ADMIN - Purple accent */
+.role-admin .bottom-nav-item.active {
+    color: #a855f7;
+    background: rgba(168, 85, 247, 0.1);
+}
+.role-admin .nav-link.active {
+    background: rgba(168, 85, 247, 0.2);
+    color: #a855f7;
+}
+
+/* ========== USER REPORT STYLES ========== */
+
+/* Blue ring for user-reported spots */
+.parking-spot.ring-2 {
+    animation: pulse-ring 2s infinite;
+}
+
+@keyframes pulse-ring {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.8), 0 0 0 4px rgba(15, 23, 42, 1); }
+    50% { box-shadow: 0 0 0 3px rgba(96, 165, 250, 1), 0 0 0 6px rgba(15, 23, 42, 1); }
+}
+
+/* Report mode active state */
+.report-mode-active .parking-spot {
+    cursor: pointer !important;
+    opacity: 1 !important;
+}
+
+.report-mode-active .parking-spot:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+}
+
+/* User badge on spots */
+.parking-spot .bg-blue-500 {
+    box-shadow: 0 2px 8px rgba(59, 130, 246, 0.5);
+}
+
+/* Toggle switch animation */
+#report-mode-toggle {
+    transition: background-color 0.3s ease;
+}
+
+#report-toggle-dot {
+    transition: transform 0.3s ease;
+}
+
+/* Community reports section */
+#user-reports-list::-webkit-scrollbar {
+    width: 4px;
+}
+
+#user-reports-list::-webkit-scrollbar-thumb {
+    background: #475569;
+    border-radius: 2px;
+}
+

@@ -1,0 +1,3330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ParkEasy">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>ParkEasy</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- Theme init - runs immediately to prevent flash -->
+    <script>
+        (function() {
+            const saved = localStorage.getItem('darkMode');
+            if (saved === 'true') {
+                document.documentElement.classList.add('dark');
+            } else if (saved === null && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('darkMode', 'true');
+            }
+        })();
+    </script>
+</head>
+<body class="text-slate-800 dark:text-slate-200 app-mobile">
+    <!-- Skip link for keyboard users -->
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <!-- Header (hidden on login page) -->
+    <header id="main-header" class="glass fixed top-0 left-0 right-0 z-50 px-4 py-3 hidden" role="banner">
+        <div class="container mx-auto flex items-center justify-between">
+            <a href="#" onclick="showPage('home')" class="flex items-center gap-2">
+                <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
+                    <i class="fas fa-parking text-white text-xl"></i>
+                </div>
+                <span class="text-xl font-bold text-slate-800 dark:text-white">ParkEasy</span>
+            </a>
+            
+            <nav id="main-nav" class="hidden md:flex items-center gap-1" role="navigation" aria-label="Main navigation">
+            </nav>
+            
+            <div class="flex items-center gap-2">
+                <button onclick="toggleTheme()" class="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center" aria-label="Toggle dark mode">
+                    <i class="fas fa-moon dark:hidden"></i>
+                    <i class="fas fa-sun hidden dark:block"></i>
+                </button>
+                <select id="language-selector" onchange="setLanguage(this.value)" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white text-sm font-medium border-none cursor-pointer" aria-label="Select language">
+                    <option value="en">English</option>
+                    <option value="hil">Hiligaynon</option>
+                </select>
+                <button onclick="showPage('login')" id="loginBtn" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium" aria-label="Go to login page">
+                    Login
+                </button>
+                <button onclick="logout()" id="logoutBtn" class="hidden px-4 py-2 bg-slate-700 text-white rounded-lg text-sm font-medium" aria-label="Logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-content no-header" id="main-content" role="main">
+        
+        <!-- Pull to refresh indicator -->
+        <div id="pull-indicator" class="pull-indicator" role="status" aria-live="polite" aria-label="Refreshing content">
+            <div class="spinner"></div>
+            <span class="sr-only">Loading...</span>
+        </div>
+        
+        <!-- Status announcement for screen readers -->
+        <div id="status-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+        
+        <!-- HOME PAGE / DRIVER INTERFACE -->
+        <div id="page-home" class="page">
+            <div class="pb-20">
+                <!-- Driver Interface Badge -->
+                <div class="sticky top-0 z-40 px-4 pt-4 pb-2 flex justify-center">
+                    <div class="px-5 py-2.5 bg-gradient-to-r from-green-500 to-emerald-600 rounded-full text-white text-xs font-bold flex items-center gap-2 shadow-xl shadow-green-500/30">
+                        <i class="fas fa-car"></i> <span data-i18n="user">DRIVER INTERFACE</span>
+                    </div>
+                </div>
+                
+                <!-- Search & Map Section -->
+                <div class="px-4 py-6">
+                    <!-- Search Bar -->
+                    <div class="bg-white/95 backdrop-blur-sm rounded-2xl p-4 shadow-xl shadow-slate-900/10 flex items-center gap-3 mb-5 border border-slate-100" role="search">
+                        <button class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center text-slate-600 hover:from-slate-200 hover:to-slate-300 transition-all" aria-label="Open menu">
+                            <i class="fas fa-bars" aria-hidden="true"></i>
+                        </button>
+                        <div class="flex-1 flex items-center gap-2">
+                            <i class="fas fa-search text-slate-400" aria-hidden="true"></i>
+                            <input type="text" placeholder="Where to?" aria-label="Search destination" data-i18n-placeholder="whereTo" class="flex-1 outline-none text-slate-800 placeholder-slate-400">
+                        </div>
+                        <button onclick="startVoiceSearch()" class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center text-white hover:from-slate-800 hover:to-slate-900 transition-all shadow-lg shadow-slate-900/20" aria-label="Voice search">
+                            <i class="fas fa-microphone" aria-hidden="true"></i>
+                        </button>
+                        <button onclick="showPage('find')" class="w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white hover:from-green-600 hover:to-emerald-700 transition-all shadow-lg shadow-green-500/30" aria-label="Find parking">
+                            <i class="fas fa-plus" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Weather Widget -->
+                    <div class="bg-white/95 backdrop-blur-sm rounded-2xl p-4 shadow-xl shadow-slate-900/10 flex items-center gap-4 mb-5 cursor-pointer hover:shadow-2xl hover:shadow-slate-900/15 transition-all border border-slate-100" onclick="toggleWeatherDetails()">
+                        <div class="w-14 h-14 bg-gradient-to-br from-yellow-100 to-orange-100 rounded-2xl flex items-center justify-center shadow-lg shadow-yellow-500/20">
+                            <i class="fas fa-sun text-yellow-500 text-2xl"></i>
+                        </div>
+                        <div class="flex-1">
+                            <div class="text-3xl font-bold text-slate-800">32°C</div>
+                            <div class="text-sm text-slate-500">Partly Cloudy</div>
+                        </div>
+                        <div class="ml-auto">
+                            <i class="fas fa-chevron-down text-slate-400 transition-transform" id="weather-chevron"></i>
+                        </div>
+                    </div>
+                    <!-- Weather Details (hidden by default) -->
+                    <div id="weather-details" class="hidden bg-white/95 backdrop-blur-sm rounded-2xl p-4 shadow-xl shadow-slate-900/10 mb-5 border border-slate-100">
+                        <div class="grid grid-cols-3 gap-4 text-center text-sm">
+                            <div class="p-3 bg-slate-50 rounded-xl">
+                                <i class="fas fa-tint text-blue-400 mb-2 text-lg"></i>
+                                <div class="text-slate-600 font-medium">65% Humidity</div>
+                            </div>
+                            <div class="p-3 bg-slate-50 rounded-xl">
+                                <i class="fas fa-wind text-slate-400 mb-2 text-lg"></i>
+                                <div class="text-slate-600 font-medium">12 km/h Wind</div>
+                            </div>
+                            <div class="p-3 bg-slate-50 rounded-xl">
+                                <i class="fas fa-eye text-slate-400 mb-2 text-lg"></i>
+                                <div class="text-slate-600 font-medium">10 km Visibility</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Map Preview -->
+                    <div class="relative rounded-2xl overflow-hidden h-56 mb-5 shadow-2xl shadow-slate-900/20 border-2 border-slate-100">
+                        <div id="hero-map"></div>
+                        
+                        <!-- Floating Map Controls -->
+                        <div class="absolute right-3 top-3 flex flex-col gap-2">
+                            <button onclick="zoomHeroMap(1)" class="w-11 h-11 bg-white/95 backdrop-blur-sm rounded-full shadow-xl flex items-center justify-center text-slate-600 hover:bg-white hover:scale-110 transition-all" aria-label="Zoom in">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                            <button onclick="zoomHeroMap(-1)" class="w-11 h-11 bg-white/95 backdrop-blur-sm rounded-full shadow-xl flex items-center justify-center text-slate-600 hover:bg-white hover:scale-110 transition-all" aria-label="Zoom out">
+                                <i class="fas fa-minus"></i>
+                            </button>
+                            <button onclick="locateUser()" class="w-11 h-11 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full shadow-xl flex items-center justify-center text-white hover:from-blue-600 hover:to-blue-700 hover:scale-110 transition-all shadow-blue-500/30" aria-label="My location">
+                                <i class="fas fa-crosshairs"></i>
+                            </button>
+                        </div>
+                        
+                        <!-- Map Status Indicators -->
+                        <div class="absolute left-3 top-3 flex flex-col gap-2">
+                            <button onclick="filterMapStatus('full')" class="w-11 h-11 bg-gradient-to-br from-red-500 to-red-600 rounded-full shadow-xl flex items-center justify-center text-white hover:from-red-600 hover:to-red-700 hover:scale-110 transition-all shadow-red-500/30" title="Show full locations" aria-label="Filter full locations">
+                                <i class="fas fa-times"></i>
+                            </button>
+                            <button onclick="filterMapStatus('limited')" class="w-11 h-11 bg-gradient-to-br from-orange-500 to-orange-600 rounded-full shadow-xl flex items-center justify-center text-white hover:from-orange-600 hover:to-orange-700 hover:scale-110 transition-all shadow-orange-500/30" title="Show limited locations" aria-label="Filter limited locations">
+                                <i class="fas fa-minus"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Nearby Parking Section -->
+                <div class="px-4">
+                    <div class="flex items-center justify-between mb-5">
+                        <h2 class="text-xl font-bold text-white" data-i18n="nearbyParking">Nearby Parking</h2>
+                        <div class="flex items-center gap-2">
+                            <button onclick="toggleViewMode()" class="w-9 h-9 rounded-xl bg-slate-800/80 backdrop-blur-sm flex items-center justify-center text-slate-400 hover:bg-slate-700 hover:text-white transition-all" title="Toggle list/map view" aria-label="Toggle view">
+                                <i class="fas fa-list"></i>
+                            </button>
+                            <button onclick="showFilterOptions()" class="w-9 h-9 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white hover:from-green-600 hover:to-emerald-700 transition-all shadow-lg shadow-green-500/30" title="Filter options" aria-label="Filter options">
+                                <i class="fas fa-filter"></i>
+                            </button>
+                            <button onclick="sortByDistance()" class="w-9 h-9 rounded-xl bg-slate-800/80 backdrop-blur-sm flex items-center justify-center text-slate-400 hover:bg-slate-700 hover:text-white transition-all" title="Sort by distance" aria-label="Sort by distance">
+                                <i class="fas fa-location-arrow"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Parking Cards -->
+                    <div class="space-y-3" id="driver-parking-list">
+                        <!-- Populated by JS -->
+                    </div>
+                    
+                    <!-- Driver Actions Panel -->
+                    <div class="mt-6 bg-gradient-to-r from-green-600 to-emerald-500 rounded-2xl p-4 shadow-lg text-white">
+                        <div class="flex items-center gap-2 mb-4">
+                            <i class="fas fa-car-side"></i>
+                            <h3 class="font-semibold">Driver Actions</h3>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <button onclick="driverReportFull()" class="p-3 rounded-xl bg-white/20 hover:bg-white/30 text-center">
+                                <i class="fas fa-ban text-xl mb-1"></i>
+                                <div class="text-xs font-medium">Report Full</div>
+                            </button>
+                            <button onclick="driverReportAvailable()" class="p-3 rounded-xl bg-white/20 hover:bg-white/30 text-center">
+                                <i class="fas fa-check-circle text-xl mb-1"></i>
+                                <div class="text-xs font-medium">Report Open</div>
+                            </button>
+                            <button onclick="driverEmergencyHelp()" class="p-3 rounded-xl bg-white/20 hover:bg-white/30 text-center">
+                                <i class="fas fa-ambulance text-xl mb-1"></i>
+                                <div class="text-xs font-medium">Emergency</div>
+                            </button>
+                            <button onclick="driverFeedback()" class="p-3 rounded-xl bg-white/20 hover:bg-white/30 text-center">
+                                <i class="fas fa-comment-dots text-xl mb-1"></i>
+                                <div class="text-xs font-medium">Feedback</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Featured Locations -->
+        <section class="hidden py-12">
+            <div class="container mx-auto px-4">
+                <h2 class="text-3xl font-bold text-white mb-8" data-i18n="featuredLocations">Featured Locations</h2>
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6" id="featured-locations">
+                    <!-- Locations populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- FIND PARKING PAGE -->
+        <div id="page-find" class="page">
+            <div class="container mx-auto px-4">
+                <h1 class="text-3xl font-bold text-white mb-8" data-i18n="findParking">Find Parking</h1>
+                
+                <div class="grid lg:grid-cols-3 gap-8">
+                    <!-- Locations List -->
+                    <div class="space-y-4">
+                        <div class="glass rounded-xl p-4">
+                            <input type="text" id="search-locations" placeholder="Search locations..."
+                                data-i18n-placeholder="searchLocations"
+                                class="w-full px-4 py-3 rounded-lg bg-slate-100 dark:bg-slate-700 border-none text-slate-800 dark:text-white">
+                        </div>
+                        <div class="space-y-3 max-h-[600px] overflow-y-auto" id="locations-list"></div>
+                    </div>
+                    
+                    <!-- Map and Spots -->
+                    <div class="lg:col-span-2 space-y-6">
+                        <div class="glass rounded-2xl overflow-hidden h-80">
+                            <div id="map"></div>
+                        </div>
+                        
+                        <div id="location-details" class="glass rounded-2xl p-6 hidden">
+                            <div class="flex items-start justify-between mb-6">
+                                <div>
+                                    <h2 class="text-2xl font-bold text-slate-800 dark:text-white" id="selected-location-name"></h2>
+                                    <p class="text-slate-500" id="selected-location-address"></p>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-3xl font-bold text-blue-400" id="selected-available">0</div>
+                                    <div class="text-sm text-slate-500">spots available</div>
+                                </div>
+                            </div>
+                            
+                            <div class="flex gap-4 mb-6 text-sm">
+                                <span class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-green-500"></span> Available</span>
+                                <span class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-red-500"></span> Occupied</span>
+                                <span class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-yellow-500"></span> Reserved</span>
+                                <span class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-blue-500"></span> User Reported</span>
+                            </div>
+                            
+                            <div class="parking-grid" id="parking-spots"></div>
+                            
+                            <!-- Recent User Reports -->
+                            <div class="mt-6">
+                                <h3 class="text-sm font-semibold text-slate-400 mb-3"><i class="fas fa-users mr-2"></i>Recent Community Reports</h3>
+                                <div id="user-reports-list" class="space-y-2 max-h-40 overflow-y-auto">
+                                    <!-- Populated by JS -->
+                                </div>
+                            </div>
+                            
+                            <div id="booking-form-container" class="mt-6 hidden">
+                                <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-4">Book Spot <span id="selected-spot-number"></span></h3>
+                                <form id="bookingForm" class="space-y-4">
+                                    <div class="grid md:grid-cols-2 gap-4">
+                                        <input type="text" name="plate" placeholder="Vehicle Plate (ABC-123)" required
+                                            class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-700 border-none text-slate-800 dark:text-white">
+                                        <select name="type" class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-700 border-none text-slate-800 dark:text-white">
+                                            <option value="car">Car</option>
+                                            <option value="suv">SUV</option>
+                                            <option value="motorcycle">Motorcycle</option>
+                                        </select>
+                                    </div>
+                                    <div class="grid md:grid-cols-2 gap-4">
+                                        <input type="datetime-local" name="start" required
+                                            class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-700 border-none text-slate-800 dark:text-white">
+                                        <input type="datetime-local" name="end" required
+                                            class="px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-700 border-none text-slate-800 dark:text-white">
+                                    </div>
+                                    <div class="flex items-center justify-between pt-4">
+                                        <div class="text-slate-600 dark:text-slate-400">
+                                            Estimated: <span id="estimated-cost" class="text-xl font-bold text-blue-400">₱0</span>
+                                        </div>
+                                        <button type="submit" class="px-8 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-xl">
+                                            Book Now
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MY BOOKINGS PAGE -->
+        <div id="page-bookings" class="page">
+            <div class="container mx-auto px-4">
+                <h1 class="text-3xl font-bold text-white mb-8" data-i18n="myBookings">My Bookings</h1>
+                <div id="bookings-list" class="space-y-4">
+                    <div class="glass rounded-2xl p-12 text-center">
+                        <i class="fas fa-ticket-alt text-6xl text-slate-600 mb-4"></i>
+                        <h3 class="text-xl font-bold text-slate-800 dark:text-white mb-2" data-i18n="noBookings">No Bookings Yet</h3>
+                        <p class="text-slate-500 mb-6" data-i18n="noBookingsDesc">You haven't made any parking reservations.</p>
+                        <button onclick="showPage('find')" class="px-6 py-3 bg-blue-600 text-white rounded-xl">
+                            <span data-i18n="findParking">Find Parking</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- LOGIN PAGE -->
+        <div id="page-login" class="page active" role="region" aria-label="Login page">
+            <div class="min-h-screen flex flex-col items-center justify-center px-4 py-8">
+                <div class="w-full max-w-md">
+                    <!-- App Logo -->
+                    <div class="text-center mb-6" role="banner">
+                        <div class="w-24 h-24 mx-auto mb-4 bg-gradient-to-br from-blue-500 to-purple-600 rounded-3xl flex items-center justify-center shadow-2xl shadow-blue-500/40">
+                            <i class="fas fa-parking text-white text-4xl" aria-hidden="true"></i>
+                        </div>
+                        <h1 class="text-3xl font-bold text-white">ParkEasy</h1>
+                        <p class="text-slate-400 mt-2 text-sm" data-i18n="smartParking">Smart Parking System</p>
+                    </div>
+                    
+                    <div class="glass rounded-2xl p-6 mb-6" role="form" aria-labelledby="login-heading">
+                        <h2 id="login-heading" class="sr-only" data-i18n="signIn">Sign in to your account</h2>
+                        <form id="loginForm" class="space-y-4" novalidate>
+                            <div class="relative">
+                                <label for="login-email" class="sr-only" data-i18n="email">Email address</label>
+                                <i class="fas fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true"></i>
+                                <input type="email" id="login-email" name="email" placeholder="Email" required
+                                    autocomplete="email"
+                                    aria-required="true"
+                                    aria-describedby="email-error"
+                                    data-i18n-placeholder="email"
+                                    class="w-full pl-12 pr-4 py-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500 transition-all">
+                            </div>
+                            <div id="email-error" class="error-message hidden" role="alert"></div>
+                            
+                            <div class="relative">
+                                <label for="login-password" class="sr-only" data-i18n="password">Password</label>
+                                <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true"></i>
+                                <input type="password" id="login-password" name="password" placeholder="Password" required
+                                    autocomplete="current-password"
+                                    aria-required="true"
+                                    aria-describedby="password-error"
+                                    data-i18n-placeholder="password"
+                                    class="w-full pl-12 pr-4 py-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border-none text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500 transition-all">
+                            </div>
+                            <div id="password-error" class="error-message hidden" role="alert"></div>
+                            
+                            <button type="submit" id="login-submit" class="w-full py-3.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-semibold rounded-xl shadow-lg shadow-blue-500/30 active:scale-95 transition-all hover:shadow-xl hover:shadow-blue-500/40" aria-label="Sign in to your account">
+                                <span data-i18n="signIn">Sign In</span>
+                            </button>
+                        </form>
+                    </div>
+                    
+                    <!-- Demo Accounts -->
+                    <div class="glass rounded-2xl p-5" role="region" aria-label="Demo login accounts">
+                        <p class="text-center text-slate-400 text-sm mb-4 font-medium" data-i18n="loginAs">Login as</p>
+                        <div class="grid grid-cols-3 gap-3">
+                            <button onclick="quickLogin('user')" class="p-3 rounded-xl bg-slate-800/50 border border-slate-700 text-center hover:bg-slate-700 hover:border-slate-600 transition-all active:scale-95" aria-label="Login as demo driver">
+                                <i class="fas fa-car text-blue-400 text-xl mb-2" aria-hidden="true"></i>
+                                <div class="text-xs text-white font-medium" data-i18n="user">User</div>
+                                <div class="text-[10px] text-slate-500">user@test.com</div>
+                            </button>
+                            <button onclick="quickLogin('employee')" class="p-3 rounded-xl bg-slate-800/50 border border-slate-700 text-center hover:bg-slate-700 hover:border-slate-600 transition-all active:scale-95" aria-label="Login as demo employee">
+                                <i class="fas fa-user-tie text-green-400 text-xl mb-2" aria-hidden="true"></i>
+                                <div class="text-xs text-white font-medium" data-i18n="worker">Worker</div>
+                                <div class="text-[10px] text-slate-500">emp@test.com</div>
+                            </button>
+                            <button onclick="quickLogin('admin')" class="p-3 rounded-xl bg-slate-800/50 border border-slate-700 text-center hover:bg-slate-700 hover:border-slate-600 transition-all active:scale-95" aria-label="Login as demo admin">
+                                <i class="fas fa-shield-alt text-purple-400 text-xl mb-2" aria-hidden="true"></i>
+                                <div class="text-xs text-white font-medium" data-i18n="admin">Admin</div>
+                                <div class="text-[10px] text-slate-500">admin@test.com</div>
+                            </button>
+                        </div>
+                        <p class="text-center text-slate-500 text-xs mt-4">All passwords: <span class="font-mono text-slate-400 bg-slate-800 px-2 py-1 rounded">123456</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ADMIN DASHBOARD PAGE -->
+        <div id="page-admin" class="page">
+            <div class="container mx-auto px-4">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h1 class="text-3xl font-bold text-white" data-i18n="adminDashboard">Admin Dashboard</h1>
+                        <p class="text-slate-400 text-sm">System Overview</p>
+                    </div>
+                    <div class="px-4 py-2 bg-gradient-to-r from-purple-500/20 to-indigo-500/20 rounded-full text-purple-400 text-xs font-bold flex items-center gap-2 border border-purple-500/30 shadow-lg shadow-purple-500/20">
+                        <i class="fas fa-shield-alt"></i> Admin
+                    </div>
+                </div>
+                
+                <!-- Stats Cards -->
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="glass rounded-2xl p-5 shadow-xl shadow-slate-900/10 border border-slate-100/50">
+                        <div class="flex items-center gap-3 mb-2">
+                            <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
+                                <i class="fas fa-ticket-alt text-white"></i>
+                            </div>
+                            <div class="text-slate-400 text-sm font-medium" data-i18n="totalBookings">Total Bookings</div>
+                        </div>
+                        <div class="text-3xl font-bold text-white" id="admin-total-bookings">0</div>
+                    </div>
+                    <div class="glass rounded-2xl p-5 shadow-xl shadow-slate-900/10 border border-slate-100/50">
+                        <div class="flex items-center gap-3 mb-2">
+                            <div class="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-600 rounded-xl flex items-center justify-center shadow-lg shadow-green-500/30">
+                                <i class="fas fa-check-circle text-white"></i>
+                            </div>
+                            <div class="text-slate-400 text-sm font-medium" data-i18n="activeBookings">Active Bookings</div>
+                        </div>
+                        <div class="text-3xl font-bold text-white" id="admin-active-bookings">0</div>
+                    </div>
+                    <div class="glass rounded-2xl p-5 shadow-xl shadow-slate-900/10 border border-slate-100/50">
+                        <div class="flex items-center gap-3 mb-2">
+                            <div class="w-10 h-10 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-xl flex items-center justify-center shadow-lg shadow-yellow-500/30">
+                                <i class="fas fa-peso-sign text-white"></i>
+                            </div>
+                            <div class="text-slate-400 text-sm font-medium" data-i18n="revenue">Revenue</div>
+                        </div>
+                        <div class="text-3xl font-bold text-white" id="admin-revenue">₱0</div>
+                    </div>
+                    <div class="glass rounded-2xl p-5 shadow-xl shadow-slate-900/10 border border-slate-100/50">
+                        <div class="flex items-center gap-3 mb-2">
+                            <div class="w-10 h-10 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-purple-500/30">
+                                <i class="fas fa-map-marker-alt text-white"></i>
+                            </div>
+                            <div class="text-slate-400 text-sm font-medium">Locations</div>
+                        </div>
+                        <div class="text-3xl font-bold text-white" id="admin-locations">0</div>
+                    </div>
+                </div>
+                
+                <!-- Admin Override Panel -->
+                <div class="glass rounded-2xl p-5 mb-6 border border-purple-500/30 shadow-xl shadow-purple-500/10">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="w-10 h-10 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-purple-500/30">
+                            <i class="fas fa-crown text-white"></i>
+                        </div>
+                        <h2 class="text-lg font-bold text-white">Admin Override Controls</h2>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <button onclick="adminOverrideBooking()" class="p-4 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-left flex items-center gap-3 transition-all shadow-lg shadow-slate-900/20 border border-slate-700/50">
+                            <i class="fas fa-ticket-alt text-blue-400 text-lg"></i>
+                            <span class="text-sm text-white font-medium" data-i18n="manageBookings">Manage Bookings</span>
+                        </button>
+                        <button onclick="adminRateSettings()" class="p-4 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-left flex items-center gap-3 transition-all shadow-lg shadow-slate-900/20 border border-slate-700/50">
+                            <i class="fas fa-money-bill text-green-400 text-lg"></i>
+                            <span class="text-sm text-white font-medium">Rates</span>
+                        </button>
+                        <button onclick="adminSystemSettings()" class="p-4 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-left flex items-center gap-3 transition-all shadow-lg shadow-slate-900/20 border border-slate-700/50">
+                            <i class="fas fa-cog text-purple-400 text-lg"></i>
+                            <span class="text-sm text-white font-medium" data-i18n="systemSettings">System Settings</span>
+                        </button>
+                        <button onclick="adminResetSystem()" class="p-4 rounded-xl bg-gradient-to-br from-red-900/50 to-red-800/50 hover:from-red-900/60 hover:to-red-800/60 text-left flex items-center gap-3 transition-all shadow-lg shadow-red-500/20 border border-red-500/30">
+                            <i class="fas fa-exclamation-triangle text-red-400 text-lg"></i>
+                            <span class="text-sm text-white font-medium" data-i18n="resetSystem">Reset System</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- All Locations Status -->
+                <h2 class="text-xl font-bold text-white mb-4" data-i18n="manageLocations">All Locations</h2>
+                <div class="space-y-3" id="admin-locations-list"></div>
+            </div>
+        </div>
+
+        <!-- Admin Override Modal -->
+        <div id="admin-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+            <div class="bg-slate-900/95 backdrop-blur-sm rounded-2xl w-full max-w-md max-h-[80vh] overflow-y-auto shadow-2xl shadow-slate-900/50 border border-slate-700">
+                <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+                    <h3 id="admin-modal-title" class="text-lg font-bold text-white">Admin Override</h3>
+                    <button onclick="closeAdminModal()" class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-slate-400 hover:bg-slate-700 hover:text-white transition-all">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div id="admin-modal-content" class="p-4">
+                    <!-- Dynamic content -->
+                </div>
+            </div>
+        </div>
+
+        <!-- EMPLOYEE / WORKER INTERFACE -->
+        <div id="page-employee" class="page">
+            <div class="pb-20">
+                <!-- Worker Interface Badge -->
+                <div class="sticky top-0 z-40 px-4 pt-4 pb-2 flex justify-center">
+                    <div class="px-5 py-2.5 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full text-white text-xs font-bold flex items-center gap-2 shadow-xl shadow-blue-500/30">
+                        <i class="fas fa-user-tie"></i> <span data-i18n="workerDashboard">WORKER INTERFACE</span>
+                    </div>
+                </div>
+                
+                <!-- Location Header -->
+                <div class="px-4 py-4">
+                    <div class="bg-gradient-to-br from-blue-600 via-blue-500 to-indigo-600 rounded-2xl p-5 text-white shadow-2xl shadow-blue-500/30 relative overflow-hidden">
+                        <!-- Background Pattern -->
+                        <div class="absolute inset-0 opacity-10">
+                            <div class="absolute top-0 right-0 w-32 h-32 bg-white rounded-full -translate-y-1/2 translate-x-1/2"></div>
+                            <div class="absolute bottom-0 left-0 w-24 h-24 bg-white rounded-full translate-y-1/2 -translate-x-1/2"></div>
+                        </div>
+                        
+                        <!-- Reliable Badge -->
+                        <div class="absolute top-4 right-4 px-3 py-1 bg-gradient-to-r from-yellow-400 to-orange-400 text-yellow-900 rounded-full text-xs font-bold flex items-center gap-1 shadow-lg">
+                            <i class="fas fa-star"></i> 98% Reliable
+                        </div>
+                        
+                        <h1 class="text-2xl font-bold mb-1" id="worker-location-name">Festive Walk</h1>
+                        <p class="text-blue-100 text-sm mb-3">Attendant ID: <span class="font-mono bg-white/20 px-2 py-0.5 rounded">#4521</span></p>
+                        
+                        <div class="flex items-center gap-4 text-xs">
+                            <span class="flex items-center gap-1 bg-green-500/20 px-2 py-1 rounded-full"><span class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span> On Duty</span>
+                            <span class="text-blue-200">•</span>
+                            <span class="font-mono" id="worker-time">12:32:16</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="px-4 space-y-4">
+                    <!-- Location Switcher Card -->
+                    <div class="bg-white/95 backdrop-blur-sm rounded-2xl p-4 shadow-xl shadow-slate-900/10 flex items-center gap-4 border border-slate-100">
+                        <div class="w-12 h-12 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                            <i class="fas fa-building text-blue-600 text-xl"></i>
+                        </div>
+                        <div class="flex-1">
+                            <div class="font-semibold text-slate-800" id="worker-loc-switcher">Festive Walk</div>
+                            <div class="text-xs text-slate-400">Tap to switch location</div>
+                        </div>
+                        <button onclick="toggleWorkerLocation()" class="w-12 h-7 bg-gradient-to-r from-slate-200 to-slate-300 rounded-full relative transition-colors shadow-inner" id="worker-loc-toggle">
+                            <span class="absolute left-1 top-1 w-5 h-5 bg-white rounded-full shadow transition-transform" id="worker-loc-dot"></span>
+                        </button>
+                    </div>
+                    
+                    <!-- Stats Row -->
+                    <div class="bg-white/95 backdrop-blur-sm rounded-2xl p-4 shadow-xl shadow-slate-900/10 border border-slate-100">
+                        <div class="grid grid-cols-3 gap-4 text-center">
+                            <div class="p-3">
+                                <div class="text-2xl font-bold text-slate-800" id="worker-updates">12</div>
+                                <div class="text-xs text-slate-400 uppercase tracking-wider font-medium">Updates</div>
+                            </div>
+                            <div class="border-x border-slate-100 p-3">
+                                <div class="text-2xl font-bold text-green-500" id="worker-accuracy">98%</div>
+                                <div class="text-xs text-slate-400 uppercase tracking-wider font-medium">Accuracy</div>
+                            </div>
+                            <div class="p-3">
+                                <div class="text-2xl font-bold text-blue-600" id="worker-shift">4.2h</div>
+                                <div class="text-xs text-slate-400 uppercase tracking-wider font-medium">Shift</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Live CCTV Feed -->
+                    <div class="bg-white/95 backdrop-blur-sm rounded-2xl p-4 shadow-xl shadow-slate-900/10 border border-slate-100">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-video text-red-500"></i>
+                                </div>
+                                <span class="font-semibold text-slate-800">Live CCTV Feed</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button onclick="refreshCCTV()" class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-200 hover:text-slate-600 transition-all"><i class="fas fa-sync-alt"></i></button>
+                                <span class="px-2 py-1 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-full text-xs font-semibold shadow-lg shadow-red-500/30 animate-pulse">LIVE</span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="relative rounded-xl overflow-hidden h-28 bg-slate-800 shadow-lg">
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <i class="fas fa-car text-3xl text-slate-600"></i>
+                                </div>
+                                <div class="absolute bottom-2 left-2 px-2 py-1 bg-black/70 backdrop-blur-sm rounded text-xs text-white font-medium">Main Entrance</div>
+                                <div class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                            </div>
+                            <div class="relative rounded-xl overflow-hidden h-24 bg-slate-800">
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <i class="fas fa-parking text-3xl text-slate-600"></i>
+                                </div>
+                                <div class="absolute bottom-2 left-2 px-2 py-1 bg-black/60 rounded text-xs text-white">Rooftop</div>
+                                <div class="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Update Parking Status -->
+                    <div class="bg-white rounded-2xl p-4 shadow-lg">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-sliders-h text-blue-500"></i>
+                                <span class="font-semibold text-slate-800">Update Parking Status</span>
+                            </div>
+                            <button onclick="showHelp()" class="text-slate-400 hover:text-blue-500" title="Help" aria-label="Help"><i class="fas fa-question-circle"></i></button>
+                        </div>
+                        
+                        <!-- Quick Status Buttons -->
+                        <div class="grid grid-cols-3 gap-3 mb-4">
+                            <button onclick="quickStatusUpdate('full')" class="p-3 rounded-xl bg-red-50 border-2 border-red-200 text-center active:scale-95 transition-transform">
+                                <div class="w-8 h-8 mx-auto mb-1 bg-red-500 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-ban text-white text-xs"></i>
+                                </div>
+                                <div class="text-xs font-semibold text-red-600">FULL</div>
+                            </button>
+                            <button onclick="quickStatusUpdate('limited')" class="p-3 rounded-xl bg-orange-50 border-2 border-orange-200 text-center active:scale-95 transition-transform">
+                                <div class="w-8 h-8 mx-auto mb-1 bg-orange-500 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-minus text-white text-xs"></i>
+                                </div>
+                                <div class="text-xs font-semibold text-orange-600">LIMITED</div>
+                            </button>
+                            <button onclick="quickStatusUpdate('available')" class="p-3 rounded-xl bg-green-50 border-2 border-green-200 text-center active:scale-95 transition-transform">
+                                <div class="w-8 h-8 mx-auto mb-1 bg-green-500 rounded-full flex items-center justify-center">
+                                    <i class="fas fa-check text-white text-xs"></i>
+                                </div>
+                                <div class="text-xs font-semibold text-green-600">OPEN</div>
+                            </button>
+                        </div>
+                        
+                        <!-- Check In/Out Buttons -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <button onclick="showCheckInModal()" class="py-3 px-4 bg-slate-800 rounded-xl text-white font-semibold flex items-center justify-center gap-2 active:scale-95 transition-transform">
+                                <i class="fas fa-arrow-right text-green-400"></i> Check In
+                            </button>
+                            <button onclick="showCheckOutModal()" class="py-3 px-4 bg-slate-800 rounded-xl text-white font-semibold flex items-center justify-center gap-2 active:scale-95 transition-transform">
+                                <i class="fas fa-arrow-left text-red-400"></i> Check Out
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Worker Override Panel -->
+                    <div class="bg-gradient-to-r from-blue-600 to-blue-500 rounded-2xl p-4 shadow-lg text-white">
+                        <div class="flex items-center gap-2 mb-4">
+                            <i class="fas fa-user-cog"></i>
+                            <h3 class="font-semibold">Worker Override</h3>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <button onclick="workerOverrideSpot()" class="p-3 rounded-xl bg-white/20 hover:bg-white/30 text-center">
+                                <i class="fas fa-parking text-xl mb-1"></i>
+                                <div class="text-xs font-medium">Override Spot</div>
+                            </button>
+                            <button onclick="workerViewAllSpots()" class="p-3 rounded-xl bg-white/20 hover:bg-white/30 text-center">
+                        </div>
+                    </div>
+                    
+                    <!-- Pending Check-ins -->
+                    <div class="glass rounded-xl p-4 shadow-xl shadow-slate-900/10 border border-slate-100/50">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="font-bold text-white" data-i18n="pendingCheckIns">Pending Check-ins</h2>
+                            <span class="px-3 py-1 bg-gradient-to-r from-yellow-400 to-orange-400 text-yellow-900 rounded-full text-xs font-bold shadow-lg shadow-yellow-500/30" id="pending-count">0</span>
+                        </div>
+                        <div id="worker-pending-list"></div>
+                    </div>
+                    
+                    <!-- Driver Reports -->
+                    <div class="glass rounded-xl p-4 shadow-xl shadow-slate-900/10 border border-slate-100/50">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="font-bold text-white">Driver Reports</h2>
+                            <span class="px-3 py-1 bg-gradient-to-r from-blue-400 to-indigo-400 text-blue-900 rounded-full text-xs font-bold shadow-lg shadow-blue-500/30" id="driver-reports-count">0</span>
+                        </div>
+                        <div id="worker-driver-reports-list"></div>
+                    </div>
+                    
+                    <!-- Recent Activity -->
+                    <div class="glass rounded-xl p-4 shadow-xl shadow-slate-900/10 border border-slate-100/50">
+                        <h2 class="font-bold text-white mb-3" data-i18n="recentActivity">Recent Activity</h2>
+                        <div id="worker-activity-log" class="space-y-2 max-h-60 overflow-y-auto"></div>
+                                <button onclick="clearWorkerLog()" class="text-slate-500 hover:text-red-400"><i class="fas fa-trash text-xs"></i></button>
+                                <button class="text-slate-500"><i class="fas fa-chevron-down text-xs"></i></button>
+                            </div>
+                        </div>
+                        <div class="space-y-1 font-mono text-xs" id="worker-system-log">
+                            <div class="text-green-400">> Status updated: 2 spots available</div>
+                            <div class="text-slate-500">> CCTV feed connected</div>
+                            <div class="text-blue-400">> Vehicle ABC-123 checked in</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
+
+    <script>
+        // ==================== DATA ====================
+        const locations = [
+            { id: 1, name: 'SM City Iloilo', address: 'Benigno Aquino Ave, Mandurriao', lat: 10.7143, lng: 122.5483, spots: 100, available: 45, rate: 50 },
+            { id: 2, name: 'Iloilo Business Park', address: 'Mandurriao, Iloilo City', lat: 10.7202, lng: 122.5621, spots: 80, available: 32, rate: 50 },
+            { id: 3, name: 'Robinsons Place Iloilo', address: 'De Leon St, Iloilo City Proper', lat: 10.6955, lng: 122.5651, spots: 90, available: 28, rate: 50 },
+            { id: 4, name: 'Festive Walk Parade', address: 'Iloilo Business Park', lat: 10.7185, lng: 122.5480, spots: 50, available: 15, rate: 50 },
+            { id: 5, name: 'Downtown Public Parking', address: 'J.M. Basa St, City Proper', lat: 10.6915, lng: 122.5702, spots: 40, available: 22, rate: 30 },
+            { id: 6, name: 'Mandurriao Plaza', address: 'Mandurriao, Iloilo City', lat: 10.7205, lng: 122.5350, spots: 35, available: 18, rate: 30 }
+        ];
+
+        // Generate spots for each location
+        const allSpots = {};
+        locations.forEach(loc => {
+            allSpots[loc.id] = [];
+            for (let i = 1; i <= loc.spots; i++) {
+                const status = Math.random() > 0.6 ? 'available' : (Math.random() > 0.5 ? 'occupied' : 'reserved');
+                allSpots[loc.id].push({
+                    id: `${loc.id}-${i}`,
+                    number: `A${String(i).padStart(3, '0')}`,
+                    status: status,
+                    type: 'regular'
+                });
+            }
+        });
+
+        // Mock bookings storage
+        let bookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+        let currentUser = JSON.parse(localStorage.getItem('parkeasy_user') || 'null');
+        let selectedSpot = null;
+        let selectedLocation = null;
+        let userReports = JSON.parse(localStorage.getItem('parkeasy_user_reports') || '{}');
+        let currentLanguage = localStorage.getItem('parkeasy_language') || 'en';
+
+        // ==================== TRANSLATIONS ====================
+        const translations = {
+            en: {
+                // Navigation
+                home: 'Home',
+                find: 'Find',
+                bookings: 'Bookings',
+                login: 'Login',
+                logout: 'Logout',
+                profile: 'Profile',
+                dashboard: 'Dashboard',
+                work: 'Work',
+                
+                // Login page
+                smartParking: 'Smart Parking System',
+                email: 'Email',
+                password: 'Password',
+                signIn: 'Sign In',
+                noAccount: "Don't have an account?",
+                signUp: 'Sign Up',
+                loginAs: 'Login as',
+                user: 'User',
+                worker: 'Worker',
+                admin: 'Admin',
+                
+                // Home page
+                whereTo: 'Where to?',
+                voiceSearch: 'Voice search',
+                findParking: 'Find Parking',
+                nearbyParking: 'Nearby Parking',
+                featuredLocations: 'Featured Locations',
+                spotsAvailable: 'spots available',
+                navigate: 'Navigate',
+                reserve: 'Reserve',
+                verified: 'VERIFIED',
+                covered: 'COVERED',
+                cctv: 'CCTV',
+                security: 'SECURITY',
+                
+                // Find parking page
+                searchLocations: 'Search locations...',
+                available: 'Available',
+                occupied: 'Occupied',
+                reserved: 'Reserved',
+                userReported: 'User Reported',
+                recentReports: 'Recent Community Reports',
+                bookSpot: 'Book Spot',
+                vehiclePlate: 'Vehicle Plate (ABC-123)',
+                vehicleType: 'Vehicle Type',
+                car: 'Car',
+                suv: 'SUV',
+                motorcycle: 'Motorcycle',
+                startTime: 'Start Time',
+                endTime: 'End Time',
+                estimated: 'Estimated',
+                bookNow: 'Book Now',
+                
+                // Bookings page
+                myBookings: 'My Bookings',
+                noBookings: 'No Bookings Yet',
+                noBookingsDesc: "You haven't made any parking reservations.",
+                findParking: 'Find Parking',
+                goToHome: 'Go to Home',
+                bookingCode: 'Booking Code',
+                location: 'Location',
+                spot: 'Spot',
+                plate: 'Plate',
+                vehicle: 'Vehicle',
+                time: 'Time',
+                amount: 'Amount',
+                status: 'Status',
+                confirmed: 'Confirmed',
+                checkedIn: 'Checked In',
+                completed: 'Completed',
+                cancelled: 'Cancelled',
+                
+                // Admin page
+                adminDashboard: 'Admin Dashboard',
+                totalBookings: 'Total Bookings',
+                activeBookings: 'Active Bookings',
+                revenue: 'Revenue',
+                manageBookings: 'Manage Bookings',
+                manageLocations: 'Manage Locations',
+                systemSettings: 'System Settings',
+                clearReports: 'Clear Reports',
+                clearBookings: 'Clear All Bookings',
+                resetSystem: 'Reset System',
+                
+                // Worker page
+                workerDashboard: 'Worker Dashboard',
+                pendingCheckIns: 'Pending Check-ins',
+                recentActivity: 'Recent Activity',
+                checkIn: 'Check In',
+                checkOut: 'Check Out',
+                noPending: 'No pending check-ins',
+                
+                // Confirmation modal
+                confirmAction: 'Confirm Action',
+                areYouSure: 'Are you sure you want to proceed?',
+                cancel: 'Cancel',
+                confirm: 'Confirm',
+                
+                // Toast messages
+                loggedIn: 'Logged in successfully',
+                loggedOut: 'Logged out',
+                bookingConfirmed: 'Booking confirmed!',
+                bookingCancelled: 'Booking cancelled',
+                checkInSuccess: 'Vehicle checked in!',
+                checkOutSuccess: 'Vehicle checked out!',
+                systemReset: 'System reset complete'
+            },
+            hil: {
+                // Navigation
+                home: 'Balay',
+                find: 'Pangita',
+                bookings: 'Reserbasyon',
+                login: 'Sulod',
+                logout: 'Gawas',
+                profile: 'Propil',
+                dashboard: 'Dashboard',
+                work: 'Trabaho',
+                
+                // Login page
+                smartParking: 'Sistema sang Pagparada',
+                email: 'Email',
+                password: 'Password',
+                signIn: 'Sulod',
+                noAccount: 'Wala ka account?',
+                signUp: 'Mag-rehistro',
+                loginAs: 'Sulod bilang',
+                user: 'User',
+                worker: 'Trabahador',
+                admin: 'Admin',
+                
+                // Home page
+                whereTo: 'Sa diin?',
+                voiceSearch: 'Pangita sang tingog',
+                findParking: 'Pangita Pagparada',
+                nearbyParking: 'Pagparada nga Malapit',
+                featuredLocations: 'Lugar nga Ginpili',
+                spotsAvailable: 'lugar nga available',
+                navigate: 'Navigasyon',
+                reserve: 'Reserba',
+                verified: 'BERIPIKADO',
+                covered: 'GINATABNAN',
+                cctv: 'CCTV',
+                security: 'SEGURIDAD',
+                
+                // Find parking page
+                searchLocations: 'Pangita lugar...',
+                available: 'Available',
+                occupied: 'Ocupado',
+                reserved: 'Reserbado',
+                userReported: 'Ginsulod sang User',
+                recentReports: 'Bag-o nga Report sang Komunidad',
+                bookSpot: 'Reserba Lugar',
+                vehiclePlate: 'Plaka sang Sakyanan (ABC-123)',
+                vehicleType: 'Klase sang Sakyanan',
+                car: 'Awto',
+                suv: 'SUV',
+                motorcycle: 'Motorsiklo',
+                startTime: 'Oras sang Pag sugod',
+                endTime: 'Oras sang Pagkatapos',
+                estimated: 'Estimado',
+                bookNow: 'Reserba Karon',
+                
+                // Bookings page
+                myBookings: 'Ang Akon Reserbasyon',
+                noBookings: 'Wala Pa Reserbasyon',
+                noBookingsDesc: 'Wala ka pa nag-reserba sang pagparada.',
+                findParking: 'Pangita Pagparada',
+                goToHome: 'Punta sa Balay',
+                bookingCode: 'Kodigo sang Reserbasyon',
+                location: 'Lugar',
+                spot: 'Lugar',
+                plate: 'Plaka',
+                vehicle: 'Sakyanan',
+                time: 'Oras',
+                amount: 'Kantidad',
+                status: 'Estado',
+                confirmed: 'Ginkumpirma',
+                checkedIn: 'Ginsulod',
+                completed: 'Ginhuman',
+                cancelled: 'Ginkansela',
+                
+                // Admin page
+                adminDashboard: 'Dashboard sang Admin',
+                totalBookings: 'Total sang Reserbasyon',
+                activeBookings: 'Aktibo nga Reserbasyon',
+                revenue: 'Kita',
+                manageBookings: 'Pagdumala sang Reserbasyon',
+                manageLocations: 'Pagdumala sang Lugar',
+                systemSettings: 'Setting sang Sistema',
+                clearReports: 'Para ang mga Report',
+                clearBookings: 'Para ang Tanan Reserbasyon',
+                resetSystem: 'Balik ang Sistema',
+                
+                // Worker page
+                workerDashboard: 'Dashboard sang Trabahador',
+                pendingCheckIns: 'Naghulat nga Pag-sulod',
+                recentActivity: 'Bag-o nga Aktibidad',
+                checkIn: 'Sulod',
+                checkOut: 'Gawas',
+                noPending: 'Wala nagahulat nga pag-sulod',
+                
+                // Confirmation modal
+                confirmAction: 'Kumpirma ang Aksyon',
+                areYouSure: 'Sigurado ka nga gusto mo magpadayon?',
+                cancel: 'Kansela',
+                confirm: 'Kumpirma',
+                
+                // Toast messages
+                loggedIn: 'Nasulod nga maayo',
+                loggedOut: 'Nag-gawas',
+                bookingConfirmed: 'Ginkumpirma ang reserbasyon!',
+                bookingCancelled: 'Ginkansela ang reserbasyon',
+                checkInSuccess: 'Ginsulod ang sakyanan!',
+                checkOutSuccess: 'Nag-gawas ang sakyanan!',
+                systemReset: 'Nabalik ang sistema'
+            }
+        };
+
+        function t(key) {
+            return translations[currentLanguage][key] || translations['en'][key] || key;
+        }
+
+        function setLanguage(lang) {
+            currentLanguage = lang;
+            localStorage.setItem('parkeasy_language', lang);
+            updateAllText();
+        }
+
+        function updateAllText() {
+            // Update navigation
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                el.textContent = t(key);
+            });
+            
+            // Update placeholders
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                el.placeholder = t(key);
+            });
+        }
+
+        // ==================== MAPS ====================
+        let heroMap, mainMap;
+
+        function initMaps() {
+            // Hero map
+            heroMap = L.map('hero-map', { zoomControl: false }).setView([10.7143, 122.5483], 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(heroMap);
+
+            // Add markers
+            locations.forEach(loc => {
+                const color = loc.available > 0 ? '#10b981' : '#ef4444';
+                L.circleMarker([loc.lat, loc.lng], {
+                    radius: 10,
+                    fillColor: color,
+                    color: '#fff',
+                    weight: 2,
+                    fillOpacity: 0.8
+                }).addTo(heroMap).bindPopup(`<b>${loc.name}</b><br>${loc.available} spots available`);
+            });
+
+            // Main map
+            mainMap = L.map('map').setView([10.7143, 122.5483], 12);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(mainMap);
+
+            locations.forEach(loc => {
+                const marker = L.marker([loc.lat, loc.lng]).addTo(mainMap);
+                marker.bindPopup(`<b>${loc.name}</b>`);
+                marker.on('click', () => selectLocation(loc.id));
+            });
+        }
+
+        // ==================== UI FUNCTIONS ====================
+        function showPage(pageName) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(`page-${pageName}`).classList.add('active');
+            
+            // Show/hide header based on page
+            const header = document.getElementById('main-header');
+            const mainContent = document.getElementById('main-content');
+            if (pageName === 'login') {
+                header?.classList.add('hidden');
+                mainContent?.classList.add('no-header');
+            } else {
+                header?.classList.remove('hidden');
+                mainContent?.classList.remove('no-header');
+            }
+            
+            // Desktop nav
+            document.querySelectorAll('.nav-link').forEach(n => n.classList.remove('active'));
+            document.querySelector(`.nav-link[data-page="${pageName}"]`)?.classList.add('active');
+            
+            // Bottom nav - update active state and ARIA
+            document.querySelectorAll('.bottom-nav-item').forEach(n => {
+                n.classList.remove('active');
+                n.setAttribute('aria-current', 'false');
+            });
+            const activeNavItem = document.querySelector(`.bottom-nav-item[data-page="${pageName}"]`);
+            if (activeNavItem) {
+                activeNavItem.classList.add('active');
+                activeNavItem.setAttribute('aria-current', 'page');
+            }
+
+            if (pageName === 'bookings') loadBookings();
+            if (pageName === 'home') updateStats();
+            
+            // Scroll to top
+            window.scrollTo(0, 0);
+            
+            // Announce page change to screen readers
+            announceToScreenReader(`Navigated to ${pageName} page`);
+        }
+        
+        // Helper function to announce status to screen readers
+        function announceToScreenReader(message) {
+            const announcement = document.getElementById('status-announcement');
+            if (announcement) {
+                announcement.textContent = message;
+                // Clear after announcement
+                setTimeout(() => { announcement.textContent = ''; }, 1000);
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.setAttribute('role', 'alert');
+            toast.setAttribute('aria-live', 'polite');
+            toast.setAttribute('aria-atomic', 'true');
+            const iconClass = type === 'success' ? 'check-circle text-green-500' : 'exclamation-circle text-red-500';
+            const ariaLabel = type === 'success' ? 'Success:' : 'Error:';
+            toast.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <i class="fas fa-${iconClass}" aria-hidden="true"></i>
+                    <span class="font-medium">${message}</span>
+                </div>
+            `;
+            document.body.appendChild(toast);
+            
+            // Also announce to screen readers immediately
+            announceToScreenReader(`${ariaLabel} ${message}`);
+            
+            setTimeout(() => toast.classList.add('show'), 100);
+            setTimeout(() => { 
+                toast.classList.remove('show'); 
+                setTimeout(() => toast.remove(), 300); 
+            }, 3000);
+        }
+
+        // ==================== MAP CONTROLS ====================
+        function zoomHeroMap(direction) {
+            if (heroMap) {
+                const currentZoom = heroMap.getZoom();
+                heroMap.setZoom(currentZoom + direction);
+                showToast(direction > 0 ? 'Zoomed in' : 'Zoomed out', 'success');
+            }
+        }
+
+        function locateUser() {
+            if (!navigator.geolocation) {
+                showToast('Geolocation not supported', 'error');
+                return;
+            }
+            
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const { latitude, longitude } = position.coords;
+                    if (heroMap) {
+                        heroMap.setView([latitude, longitude], 15);
+                        // Add user location marker
+                        L.circleMarker([latitude, longitude], {
+                            radius: 8,
+                            fillColor: '#3b82f6',
+                            color: '#fff',
+                            weight: 2,
+                            fillOpacity: 0.9
+                        }).addTo(heroMap).bindPopup('You are here');
+                    }
+                    showToast('Location found!', 'success');
+                },
+                () => showToast('Unable to get location', 'error')
+            );
+        }
+
+        let currentMapFilter = null;
+        function filterMapStatus(status) {
+            // Toggle filter
+            if (currentMapFilter === status) {
+                currentMapFilter = null;
+                // Reset markers
+                heroMap.eachLayer((layer) => {
+                    if (layer instanceof L.CircleMarker) {
+                        layer.setStyle({ opacity: 1, fillOpacity: 0.8 });
+                    }
+                });
+                showToast('Filter cleared', 'success');
+            } else {
+                currentMapFilter = status;
+                // Filter markers
+                heroMap.eachLayer((layer) => {
+                    if (layer instanceof L.CircleMarker) {
+                        const popup = layer.getPopup();
+                        if (popup) {
+                            const content = popup.getContent();
+                            const loc = locations.find(l => content.includes(l.name));
+                            if (loc) {
+                                const shouldShow = status === 'full' ? loc.available === 0 : 
+                                                 status === 'limited' ? loc.available > 0 && loc.available < 20 : true;
+                                layer.setStyle({ opacity: shouldShow ? 1 : 0.2, fillOpacity: shouldShow ? 0.8 : 0.1 });
+                            }
+                        }
+                    }
+                });
+                showToast(`Showing ${status} locations`, 'success');
+            }
+        }
+
+        // ==================== VIEW & FILTER CONTROLS ====================
+        let currentViewMode = 'list';
+        function toggleViewMode() {
+            currentViewMode = currentViewMode === 'list' ? 'compact' : 'list';
+            showToast(`Switched to ${currentViewMode} view`, 'success');
+            // Re-render with different layout
+            renderDriverParkingList();
+        }
+
+        function showFilterOptions() {
+            const filter = prompt('Filter by:\n1. Available only\n2. EV Charging\n3. Lowest price\n4. Clear filters\n\nEnter number:');
+            switch(filter) {
+                case '1': showToast('Showing available spots only', 'success'); break;
+                case '2': showToast('Showing EV charging locations', 'success'); break;
+                case '3': showToast('Sorted by lowest price', 'success'); break;
+                case '4': showToast('Filters cleared', 'success'); break;
+            }
+        }
+
+        function showHelp() {
+            alert(`Worker Interface Help:
+
+• FULL - Mark parking as completely full
+• LIMITED - Mark parking with few spots left  
+• OPEN - Mark parking as available
+
+• Check In - Record vehicle entry (with booking or walk-in)
+• Check Out - Record vehicle exit and free up spot
+
+• CCTV - Click refresh icon to reload camera feeds
+• Status Updates - Shows your activity count
+
+Your shift timer starts automatically when you log in.`);
+        }
+
+        function startVoiceSearch() {
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                showToast('Voice search not supported in this browser', 'error');
+                return;
+            }
+            
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new SpeechRecognition();
+            
+            recognition.lang = 'en-US';
+            recognition.start();
+            
+            showToast('Listening... Speak now', 'success');
+            
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                const searchInput = document.querySelector('input[placeholder="Where to?"]');
+                if (searchInput) {
+                    searchInput.value = transcript;
+                    showToast(`Searching for: "${transcript}"`, 'success');
+                    // Trigger search
+                    setTimeout(() => showPage('find'), 500);
+                }
+            };
+            
+            recognition.onerror = () => {
+                showToast('Voice search failed. Try again.', 'error');
+            };
+        }
+
+        function sortByDistance() {
+            showToast('Sorted by nearest distance', 'success');
+            // Re-render with sorted data
+            renderDriverParkingList();
+        }
+
+        // ==================== FAVORITES ====================
+        let favorites = JSON.parse(localStorage.getItem('parkeasy_favorites') || '[]');
+        
+        function toggleFavorite(locationId) {
+            const index = favorites.indexOf(locationId);
+            if (index > -1) {
+                favorites.splice(index, 1);
+                showToast('Removed from favorites', 'success');
+            } else {
+                favorites.push(locationId);
+                showToast('Added to favorites!', 'success');
+            }
+            localStorage.setItem('parkeasy_favorites', JSON.stringify(favorites));
+        }
+
+        function isFavorite(locationId) {
+            return favorites.includes(locationId);
+        }
+
+        function toggleWeatherDetails() {
+            const details = document.getElementById('weather-details');
+            const chevron = document.getElementById('weather-chevron');
+            if (details.classList.contains('hidden')) {
+                details.classList.remove('hidden');
+                chevron.classList.remove('fa-chevron-down');
+                chevron.classList.add('fa-chevron-up');
+            } else {
+                details.classList.add('hidden');
+                chevron.classList.remove('fa-chevron-up');
+                chevron.classList.add('fa-chevron-down');
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.contains('dark');
+            if (isDark) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('darkMode', 'false');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('darkMode', 'true');
+            }
+        }
+
+        function initTheme() {
+            // Theme already set by early inline script
+            // This ensures consistency if localStorage changes during session
+            const savedTheme = localStorage.getItem('darkMode');
+            const hasDark = document.documentElement.classList.contains('dark');
+            
+            if (savedTheme === 'true' && !hasDark) {
+                document.documentElement.classList.add('dark');
+            } else if (savedTheme === 'false' && hasDark) {
+                document.documentElement.classList.remove('dark');
+            }
+        }
+
+        // ==================== LOCATIONS ====================
+        function renderDriverParkingList() {
+            const container = document.getElementById('driver-parking-list');
+            if (!container) return;
+            
+            container.innerHTML = locations.slice(0, 3).map((loc, index) => {
+                const status = loc.available === 0 ? 'FULL' : loc.available < 10 ? 'LIMITED' : 'AVAILABLE';
+                const statusColor = status === 'FULL' ? 'bg-red-100 text-red-600' : status === 'LIMITED' ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600';
+                const distance = (0.5 + index * 0.7).toFixed(1);
+                
+                return `
+                    <div class="bg-white rounded-2xl p-4 shadow-lg">
+                        <div class="flex items-start gap-3 mb-3">
+                            <div class="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center">
+                                <i class="fas fa-building text-slate-500 text-xl"></i>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-semibold text-slate-800">${loc.name}</h3>
+                                    <span class="px-2 py-1 rounded-lg text-xs font-bold ${statusColor}">${status}</span>
+                                </div>
+                                <div class="flex items-center gap-2 text-xs text-slate-500 mt-1">
+                                    <i class="fas fa-map-marker-alt text-blue-400"></i>
+                                    <span>${distance} km</span>
+                                    <span>•</span>
+                                    <span>${loc.address.substring(0, 20)}...</span>
+                                </div>
+                            </div>
+                            <button onclick="selectLocation(${loc.id}); showPage('find')" class="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-white hover:bg-blue-600" aria-label="View details">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
+                        
+                        <!-- Badges Row -->
+                        <div class="flex items-center gap-2 mb-3 flex-wrap">
+                            <span class="px-2 py-1 bg-blue-100 text-blue-600 rounded text-xs font-semibold">
+                                <i class="fas fa-shield-alt mr-1"></i>VERIFIED
+                            </span>
+                            <span class="px-2 py-1 bg-slate-100 text-slate-500 rounded text-xs">
+                                <i class="fas fa-clock mr-1"></i>2m ago
+                            </span>
+                            <span class="px-2 py-1 bg-purple-100 text-purple-600 rounded text-xs">
+                                <i class="fas fa-star mr-1"></i>4.8
+                            </span>
+                            ${loc.name.includes('SM') ? '<span class="px-2 py-1 bg-green-100 text-green-600 rounded text-xs"><i class="fas fa-bolt mr-1"></i>EV</span>' : ''}
+                        </div>
+                        
+                        <!-- Details & Pricing -->
+                        <div class="border-t border-slate-100 pt-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm font-semibold text-slate-700">Details & Pricing</span>
+                                <i class="fas fa-chevron-down text-slate-400 text-xs"></i>
+                            </div>
+                            
+                            <!-- Action Buttons -->
+                            <div class="flex gap-2 mt-3">
+                                <button onclick="selectLocation(${loc.id}); showPage('find')" class="flex-1 py-3 bg-slate-800 rounded-xl text-white text-sm font-semibold flex items-center justify-center gap-2">
+                                    <i class="fas fa-location-arrow"></i> Navigate
+                                </button>
+                                <button onclick="selectLocation(${loc.id}); showPage('find')" class="flex-1 py-3 bg-green-500 rounded-xl text-white text-sm font-semibold flex items-center justify-center gap-2">
+                                    <i class="fas fa-calendar-check"></i> Reserve
+                                </button>
+                                <button onclick="toggleFavorite(${loc.id})" class="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors" aria-label="Add to favorites">
+                                    <i class="fas fa-heart"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderLocations() {
+            const container = document.getElementById('featured-locations');
+            const listContainer = document.getElementById('locations-list');
+            
+            // Also render driver list
+            renderDriverParkingList();
+            
+            // Featured cards
+            container.innerHTML = locations.slice(0, 6).map(loc => `
+                <div class="glass rounded-2xl overflow-hidden cursor-pointer hover:shadow-xl transition-all" onclick="selectLocation(${loc.id}); showPage('find')">
+                    <div class="h-32 bg-gradient-to-br from-blue-600/20 to-purple-600/20 relative p-4">
+                        <div class="absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-semibold ${loc.available > 0 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}">
+                            ${loc.available} Available
+                        </div>
+                        <i class="fas fa-map-marker-alt text-4xl text-blue-400"></i>
+                    </div>
+                    <div class="p-4">
+                        <h3 class="font-bold text-lg text-white">${loc.name}</h3>
+                        <p class="text-sm text-white/70">${loc.address}</p>
+                        <div class="flex gap-4 mt-3 text-sm text-white/60">
+                            <span><i class="fas fa-car mr-1"></i>${loc.spots} spots</span>
+                            <span><i class="fas fa-peso-sign mr-1"></i>${loc.rate}/hr</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            // List view
+            listContainer.innerHTML = locations.map(loc => `
+                <div class="glass rounded-xl p-4 cursor-pointer hover:bg-white/10 transition-colors ${selectedLocation?.id === loc.id ? 'ring-2 ring-blue-500' : ''}" onclick="selectLocation(${loc.id})">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <h3 class="font-semibold text-white">${loc.name}</h3>
+                            <p class="text-sm text-white/70">${loc.address}</p>
+                        </div>
+                        <span class="px-2 py-1 rounded text-xs font-semibold ${loc.available > 0 ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}">${loc.available} free</span>
+                    </div>
+                    <div class="flex gap-4 mt-2 text-sm text-white/60">
+                        <span><i class="fas fa-car mr-1"></i>${loc.spots} spots</span>
+                        <span><i class="fas fa-peso-sign mr-1"></i>${loc.rate}/hr</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function selectLocation(id) {
+            selectedLocation = locations.find(l => l.id === id);
+            if (!selectedLocation) return;
+
+            document.getElementById('location-details').classList.remove('hidden');
+            document.getElementById('selected-location-name').textContent = selectedLocation.name;
+            document.getElementById('selected-location-address').textContent = selectedLocation.address;
+            
+            const available = allSpots[id].filter(s => s.status === 'available').length;
+            document.getElementById('selected-available').textContent = available;
+
+            mainMap.setView([selectedLocation.lat, selectedLocation.lng], 16);
+
+            renderSpots(id);
+            renderUserReports();
+        }
+
+        function getUserReport(locationId, spotId) {
+            const reportKey = `${locationId}-${spotId}`;
+            return userReports[reportKey];
+        }
+
+        function renderUserReports() {
+            const container = document.getElementById('user-reports-list');
+            if (!container) return;
+            
+            // Get all reports sorted by time (newest first)
+            const allReports = Object.values(userReports).sort((a, b) => 
+                new Date(b.reportedAt) - new Date(a.reportedAt)
+            ).slice(0, 5); // Show last 5
+            
+            if (allReports.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-500 text-center py-2">No user reports yet. Be the first to report!</div>`;
+                return;
+            }
+            
+            container.innerHTML = allReports.map(report => {
+                const timeAgo = getTimeAgo(new Date(report.reportedAt));
+                const statusColors = {
+                    'available': 'text-green-400',
+                    'occupied': 'text-red-400',
+                    'reserved': 'text-yellow-400'
+                };
+                return `
+                    <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-800/50 text-xs">
+                        <i class="fas fa-user text-blue-400"></i>
+                        <span class="text-slate-300">${report.reportedBy}</span>
+                        <span class="text-slate-500">reported</span>
+                        <span class="${statusColors[report.status]}">${report.status}</span>
+                        <span class="text-slate-500">at ${report.locationId ? locations.find(l => l.id == report.locationId)?.name || 'Unknown' : 'Unknown'}</span>
+                        <span class="text-slate-600 ml-auto">${timeAgo}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getTimeAgo(date) {
+            const seconds = Math.floor((new Date() - date) / 1000);
+            if (seconds < 60) return 'just now';
+            const minutes = Math.floor(seconds / 60);
+            if (minutes < 60) return `${minutes}m ago`;
+            const hours = Math.floor(minutes / 60);
+            if (hours < 24) return `${hours}h ago`;
+            return `${Math.floor(hours / 24)}d ago`;
+        }
+
+        function renderSpots(locationId) {
+            const container = document.getElementById('parking-spots');
+            const spots = allSpots[locationId];
+
+            container.innerHTML = spots.map(spot => {
+                const userReport = getUserReport(locationId, spot.id);
+                let statusClass = spot.status === 'available' ? 'spot-available' : 
+                                  spot.status === 'occupied' ? 'spot-occupied' : 'spot-reserved';
+                
+                // If user reported, show blue border indicator
+                const userReportClass = userReport ? 'ring-2 ring-blue-400 ring-offset-2 ring-offset-slate-900' : '';
+                const userReportBadge = userReport ? `<span class="absolute -top-1 -right-1 w-4 h-4 bg-blue-500 rounded-full text-[8px] flex items-center justify-center"><i class="fas fa-user text-white"></i></span>` : '';
+                
+                // Normal mode - only available spots clickable for booking
+                const canClick = spot.status === 'available' && currentUser;
+                const clickAction = canClick ? `selectSpot('${spot.id}', '${spot.number}')` : '';
+                const cursorClass = canClick ? '' : 'cursor-not-allowed opacity-70';
+                
+                return `
+                    <div class="parking-spot ${statusClass} ${userReportClass} ${selectedSpot?.id === spot.id ? 'selected' : ''} ${cursorClass} relative"
+                         onclick="${clickAction}" 
+                         title="${userReport ? `Reported by ${userReport.reportedBy} at ${new Date(userReport.reportedAt).toLocaleString()}` : spot.status}">
+                        ${userReportBadge}
+                        <i class="fas fa-car text-white text-lg"></i>
+                        <span class="text-white text-xs font-medium">${spot.number}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectSpot(spotId, spotNumber) {
+            if (!currentUser) {
+                showToast('Please login to book', 'error');
+                showPage('login');
+                return;
+            }
+
+            selectedSpot = { id: spotId, number: spotNumber };
+            document.getElementById('booking-form-container').classList.remove('hidden');
+            document.getElementById('selected-spot-number').textContent = spotNumber;
+            
+            // Update selection visual
+            document.querySelectorAll('.parking-spot').forEach(s => s.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+
+            // Set default times
+            const now = new Date();
+            const later = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+            document.querySelector('input[name="start"]').value = now.toISOString().slice(0, 16);
+            document.querySelector('input[name="end"]').value = later.toISOString().slice(0, 16);
+            calculateCost();
+        }
+
+        // ==================== BOOKING ====================
+        document.getElementById('bookingForm')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!currentUser) {
+                showToast('Please login first', 'error');
+                return;
+            }
+
+            const formData = new FormData(e.target);
+            const booking = {
+                id: Date.now(),
+                code: 'PK' + Math.random().toString(36).substr(2, 6).toUpperCase(),
+                location: selectedLocation.name,
+                spot: selectedSpot.number,
+                plate: formData.get('plate'),
+                type: formData.get('type'),
+                start: formData.get('start'),
+                end: formData.get('end'),
+                amount: document.getElementById('estimated-cost').textContent,
+                status: 'confirmed',
+                created: new Date().toISOString()
+            };
+
+            showConfirmation(
+                'Confirm Booking',
+                `Book spot ${selectedSpot.number} at ${selectedLocation.name} for ${booking.amount}?`,
+                'fa-calendar-check',
+                'Book Now',
+                () => {
+                    bookings.push(booking);
+                    localStorage.setItem('parkeasy_bookings', JSON.stringify(bookings));
+
+                    // Update spot status
+                    const spot = allSpots[selectedLocation.id].find(s => s.id === selectedSpot.id);
+                    if (spot) spot.status = 'reserved';
+                    
+                    // Update location available count
+                    selectedLocation.available = allSpots[selectedLocation.id].filter(s => s.status === 'available').length;
+
+                    showToast('Booking confirmed! Proceed to parking for check-in.', 'success');
+                    renderSpots(selectedLocation.id);
+                    e.target.reset();
+                    document.getElementById('booking-form-container').classList.add('hidden');
+                    selectedSpot = null;
+                }
+            );
+        });
+
+        document.querySelectorAll('input[name="start"], input[name="end"]').forEach(input => {
+            input.addEventListener('change', calculateCost);
+        });
+
+        function calculateCost() {
+            const start = document.querySelector('input[name="start"]')?.value;
+            const end = document.querySelector('input[name="end"]')?.value;
+            
+            if (start && end && selectedLocation) {
+                const startTime = new Date(start);
+                const endTime = new Date(end);
+                const hours = Math.ceil((endTime - startTime) / (1000 * 60 * 60));
+                const cost = hours > 0 ? hours * selectedLocation.rate : 0;
+                document.getElementById('estimated-cost').textContent = '₱' + cost;
+            }
+        }
+
+        function loadBookings() {
+            const container = document.getElementById('bookings-list');
+            
+            // Reload from localStorage to get latest status
+            bookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]').filter(b => 
+                // Only show user's own bookings (in real app, match by user ID)
+                b.status !== 'completed'
+            );
+            
+            if (bookings.length === 0) {
+                container.innerHTML = `
+                    <div class="glass rounded-2xl p-12 text-center">
+                        <i class="fas fa-ticket-alt text-6xl text-slate-600 mb-4"></i>
+                        <h3 class="text-xl font-bold text-slate-800 dark:text-white mb-2">No Bookings Yet</h3>
+                        <p class="text-slate-500 mb-6">You haven't made any parking reservations.</p>
+                        <button onclick="showPage('find')" class="px-6 py-3 bg-blue-600 text-white rounded-xl">Find Parking</button>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = bookings.map(b => {
+                const statusColors = {
+                    'confirmed': 'bg-yellow-500/20 text-yellow-400',
+                    'checked-in': 'bg-green-500/20 text-green-400',
+                    'completed': 'bg-slate-500/20 text-slate-400'
+                };
+                const statusLabels = {
+                    'confirmed': 'Confirmed - Awaiting Check-in',
+                    'checked-in': 'Checked In',
+                    'completed': 'Completed'
+                };
+                return `
+                <div class="glass rounded-2xl p-6 border-l-4 ${b.status === 'checked-in' ? 'border-green-500' : b.status === 'confirmed' ? 'border-yellow-500' : 'border-slate-500'}">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="flex items-start gap-4">
+                            <div class="w-14 h-14 ${b.status === 'checked-in' ? 'bg-green-500/10' : 'bg-blue-500/10'} rounded-xl flex items-center justify-center flex-shrink-0">
+                                <i class="fas fa-parking ${b.status === 'checked-in' ? 'text-green-400' : 'text-blue-400'} text-2xl"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-3 mb-1">
+                                    <span class="font-bold text-white text-lg">${b.code}</span>
+                                    <span class="px-2 py-1 rounded text-xs font-semibold ${statusColors[b.status] || 'bg-blue-500/20 text-blue-400'}">${statusLabels[b.status] || b.status}</span>
+                                </div>
+                                <h3 class="font-semibold text-slate-200">${b.location}</h3>
+                                <p class="text-sm text-slate-500">Spot ${b.spot} • ${b.plate}</p>
+                                ${b.status === 'checked-in' ? '<p class="text-xs text-green-400 mt-1"><i class="fas fa-check mr-1"></i>Vehicle parked - Enjoy!</p>' : ''}
+                                ${b.status === 'confirmed' ? '<p class="text-xs text-yellow-400 mt-1"><i class="fas fa-clock mr-1"></i>Show this code to attendant</p>' : ''}
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xl font-bold text-blue-400">${b.amount}</div>
+                            <div class="text-sm text-slate-500">${new Date(b.start).toLocaleString()}</div>
+                        </div>
+                    </div>
+                </div>
+            `}).join('');
+        }
+
+        // ==================== DEMO ACCOUNTS ====================
+        const demoAccounts = {
+            user: { email: 'user@test.com', password: '123456', name: 'John Doe', role: 'user' },
+            employee: { email: 'emp@test.com', password: '123456', name: 'Jane Smith', role: 'employee' },
+            admin: { email: 'admin@test.com', password: '123456', name: 'Admin User', role: 'admin' }
+        };
+
+        function quickLogin(role) {
+            const account = demoAccounts[role];
+            document.getElementById('login-email').value = account.email;
+            document.getElementById('login-password').value = account.password;
+            doLogin(account.email, account.password);
+        }
+
+        // ==================== AUTH ====================
+        document.getElementById('loginForm')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const emailInput = document.getElementById('login-email');
+            const passwordInput = document.getElementById('login-password');
+            const submitBtn = document.getElementById('login-submit');
+            const email = emailInput.value.trim();
+            const password = passwordInput.value;
+            
+            // Clear previous errors
+            clearLoginErrors();
+            
+            // Validate inputs
+            let isValid = true;
+            
+            if (!email) {
+                showLoginError('email-error', 'Please enter your email address');
+                emailInput.classList.add('input-error');
+                emailInput.focus();
+                isValid = false;
+            } else if (!isValidEmail(email)) {
+                showLoginError('email-error', 'Please enter a valid email address');
+                emailInput.classList.add('input-error');
+                emailInput.focus();
+                isValid = false;
+            }
+            
+            if (!password) {
+                showLoginError('password-error', 'Please enter your password');
+                passwordInput.classList.add('input-error');
+                if (isValid) passwordInput.focus();
+                isValid = false;
+            }
+            
+            if (!isValid) {
+                announceToScreenReader('Login form has errors. Please correct them and try again.');
+                return;
+            }
+            
+            // Show loading state
+            submitBtn.classList.add('is-loading');
+            submitBtn.disabled = true;
+            announceToScreenReader('Signing in, please wait...');
+            
+            // Simulate network delay for UX
+            setTimeout(() => {
+                doLogin(email, password);
+                submitBtn.classList.remove('is-loading');
+                submitBtn.disabled = false;
+            }, 800);
+        });
+        
+        function isValidEmail(email) {
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        }
+        
+        function showLoginError(elementId, message) {
+            const errorEl = document.getElementById(elementId);
+            if (errorEl) {
+                errorEl.textContent = message;
+                errorEl.classList.remove('hidden');
+            }
+        }
+        
+        function clearLoginErrors() {
+            const emailInput = document.getElementById('login-email');
+            const passwordInput = document.getElementById('login-password');
+            const emailError = document.getElementById('email-error');
+            const passwordError = document.getElementById('password-error');
+            
+            emailInput?.classList.remove('input-error');
+            passwordInput?.classList.remove('input-error');
+            if (emailError) {
+                emailError.textContent = '';
+                emailError.classList.add('hidden');
+            }
+            if (passwordError) {
+                passwordError.textContent = '';
+                passwordError.classList.add('hidden');
+            }
+        }
+        
+        // Clear errors on input
+        document.getElementById('login-email')?.addEventListener('input', clearLoginErrors);
+        document.getElementById('login-password')?.addEventListener('input', clearLoginErrors);
+
+        function doLogin(email, password) {
+            // Check against demo accounts
+            let user = null;
+            for (const key in demoAccounts) {
+                if (demoAccounts[key].email === email && demoAccounts[key].password === password) {
+                    user = { ...demoAccounts[key] };
+                    break;
+                }
+            }
+
+            if (user) {
+                currentUser = user;
+                localStorage.setItem('parkeasy_user', JSON.stringify(currentUser));
+                
+                // Apply role theme
+                applyRoleTheme(user.role);
+                
+                updateAuthUI();
+                showToast(`Welcome, ${user.name}!`, 'success');
+                announceToScreenReader(`Welcome, ${user.name}! You are now signed in.`);
+                
+                // Route based on role
+                setTimeout(() => {
+                    if (user.role === 'admin') {
+                        showPage('admin');
+                        loadAdminDashboard();
+                    } else if (user.role === 'employee') {
+                        showPage('employee');
+                        loadEmployeeDashboard();
+                    } else {
+                        showPage('home');
+                    }
+                }, 500);
+            } else {
+                showLoginError('password-error', 'Invalid email or password');
+                const passwordInput = document.getElementById('login-password');
+                passwordInput?.classList.add('input-error');
+                passwordInput?.focus();
+                showToast('Invalid email or password', 'error');
+                announceToScreenReader('Login failed. Invalid email or password.');
+            }
+        }
+
+        function applyRoleTheme(role) {
+            const html = document.documentElement;
+            html.classList.remove('role-user', 'role-employee', 'role-admin');
+            if (role) {
+                html.classList.add(`role-${role}`);
+            }
+        }
+
+        function logout() {
+            showConfirmation(
+                'Confirm Logout',
+                'Are you sure you want to log out?',
+                'fa-sign-out-alt',
+                'Logout',
+                () => {
+                    currentUser = null;
+                    localStorage.removeItem('parkeasy_user');
+                    applyRoleTheme(null); // Remove theme
+                    
+                    // Hide header for login page
+                    const header = document.getElementById('main-header');
+                    if (header) {
+                        header.classList.add('hidden');
+                    }
+                    
+                    // Restore default nav for non-logged in users
+                    const mainNav = document.getElementById('main-nav');
+                    if (mainNav) {
+                        mainNav.style.display = '';
+                        mainNav.classList.remove('hidden');
+                        // Reset to default nav items
+                        mainNav.innerHTML = `
+                            <button onclick="showPage('home')" class="nav-link px-4 py-2 rounded-lg text-sm font-medium transition-colors" data-page="home">
+                                <i class="fas fa-home mr-2"></i>Home
+                            </button>
+                            <button onclick="showPage('find')" class="nav-link px-4 py-2 rounded-lg text-sm font-medium transition-colors" data-page="find">
+                                <i class="fas fa-search-location mr-2"></i>Find Parking
+                            </button>
+                            <button onclick="showPage('bookings')" class="nav-link px-4 py-2 rounded-lg text-sm font-medium transition-colors" data-page="bookings">
+                                <i class="fas fa-ticket-alt mr-2"></i>My Bookings
+                        `;
+                    }
+                    
+                    updateAuthUI();
+                    updateNavigationForRole(null);
+                    showToast('Logged out', 'success');
+                    showPage('login');
+                }
+            );
+        }
+
+        function updateAuthUI() {
+            const loginBtn = document.getElementById('loginBtn');
+            const logoutBtn = document.getElementById('logoutBtn');
+            
+            if (currentUser) {
+                loginBtn.classList.add('hidden');
+                logoutBtn.classList.remove('hidden');
+                updateNavigationForRole(currentUser.role);
+            } else {
+                loginBtn.classList.remove('hidden');
+                logoutBtn.classList.add('hidden');
+            }
+        }
+
+        function updateNavigationForRole(role) {
+            const bottomNav = document.querySelector('.bottom-nav');
+            const mainNav = document.getElementById('main-nav');
+            
+            if (!role) {
+                // Default nav for non-logged in - only show Login
+                bottomNav.innerHTML = `
+                    <button onclick="showPage('login')" class="bottom-nav-item active" data-page="login" aria-label="Login page" aria-current="page">
+                        <i class="fas fa-sign-in-alt" aria-hidden="true"></i>
+                        <span data-i18n="login">Login</span>
+                    </button>
+                `;
+                mainNav.classList.add('hidden');
+                return;
+            }
+            
+            let navItems = '';
+            
+            if (role === 'admin') {
+                navItems = `
+                    <button onclick="showPage('admin')" class="bottom-nav-item active" data-page="admin" aria-label="Admin dashboard" aria-current="page">
+                        <i class="fas fa-chart-pie" aria-hidden="true"></i>
+                        <span data-i18n="dashboard">Dashboard</span>
+                    </button>
+                    <button onclick="logout()" class="bottom-nav-item" aria-label="Logout" aria-current="false">
+                        <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+                        <span data-i18n="logout">Logout</span>
+                    </button>
+                `;
+                if (mainNav) {
+                    mainNav.innerHTML = `
+                        <button onclick="showPage('admin')" class="nav-link px-4 py-2 rounded-lg text-sm font-medium transition-colors" data-page="admin">
+                            <i class="fas fa-chart-pie mr-2"></i><span data-i18n="dashboard">Dashboard</span>
+                        </button>
+                    `;
+                    mainNav.classList.remove('hidden');
+                }
+            } else if (role === 'employee') {
+                navItems = `
+                    <button onclick="showPage('employee')" class="bottom-nav-item active" data-page="employee" aria-label="Worker dashboard" aria-current="page">
+                        <i class="fas fa-briefcase" aria-hidden="true"></i>
+                        <span data-i18n="work">Work</span>
+                    </button>
+                    <button onclick="logout()" class="bottom-nav-item" aria-label="Logout" aria-current="false">
+                        <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+                        <span data-i18n="logout">Logout</span>
+                    </button>
+                `;
+                if (mainNav) {
+                    mainNav.innerHTML = `
+                        <button onclick="showPage('employee')" class="nav-link px-4 py-2 rounded-lg text-sm font-medium transition-colors" data-page="employee">
+                            <i class="fas fa-briefcase mr-2"></i><span data-i18n="work">Work</span>
+                        </button>
+                    `;
+                    mainNav.classList.remove('hidden');
+                }
+            } else {
+                navItems = `
+                    <button onclick="showPage('home')" class="bottom-nav-item active" data-page="home" aria-label="Home page" aria-current="page">
+                        <i class="fas fa-home" aria-hidden="true"></i>
+                        <span data-i18n="home">Home</span>
+                    </button>
+                    <button onclick="showPage('find')" class="bottom-nav-item" data-page="find" aria-label="Find parking" aria-current="false">
+                        <i class="fas fa-map-marker-alt" aria-hidden="true"></i>
+                        <span data-i18n="find">Find</span>
+                    </button>
+                    <button onclick="showPage('bookings')" class="bottom-nav-item" data-page="bookings" aria-label="My bookings" aria-current="false">
+                        <i class="fas fa-ticket-alt" aria-hidden="true"></i>
+                        <span data-i18n="bookings">Bookings</span>
+                    </button>
+                    <button onclick="logout()" class="bottom-nav-item" aria-label="Logout" aria-current="false">
+                        <i class="fas fa-sign-out-alt" aria-hidden="true"></i>
+                        <span data-i18n="logout">Logout</span>
+                    </button>
+                `;
+                
+                if (mainNav) {
+                    mainNav.innerHTML = `
+                        <button onclick="showPage('home')" class="nav-link px-4 py-2 rounded-lg text-sm font-medium transition-colors" data-page="home">
+                            <i class="fas fa-home mr-2"></i><span data-i18n="home">Home</span>
+                        </button>
+                        <button onclick="showPage('find')" class="nav-link px-4 py-2 rounded-lg text-sm font-medium transition-colors" data-page="find">
+                            <i class="fas fa-map-marker-alt mr-2"></i><span data-i18n="findParking">Find Parking</span>
+                        </button>
+                        <button onclick="showPage('bookings')" class="nav-link px-4 py-2 rounded-lg text-sm font-medium transition-colors" data-page="bookings">
+                            <i class="fas fa-ticket-alt mr-2"></i><span data-i18n="myBookings">My Bookings</span>
+                        </button>
+                    `;
+                    mainNav.classList.remove('hidden');
+                }
+            }
+            
+            bottomNav.innerHTML = navItems;
+            updateAllText();
+        }
+
+        function isValidEmail(email) {
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        }
+
+        function showLoginError(elementId, message) {
+            const errorEl = document.getElementById(elementId);
+            if (errorEl) {
+                errorEl.textContent = message;
+                errorEl.classList.remove('hidden');
+            }
+        }
+
+        function clearLoginErrors() {
+            const emailInput = document.getElementById('login-email');
+            const passwordInput = document.getElementById('login-password');
+            const emailError = document.getElementById('email-error');
+            const passwordError = document.getElementById('password-error');
+            
+            emailInput?.classList.remove('input-error');
+            passwordInput?.classList.remove('input-error');
+            emailError?.classList.add('hidden');
+            passwordError?.classList.add('hidden');
+        }
+
+        // ==================== ADMIN OVERRIDE FUNCTIONS ====================
+        let adminSelectedLocation = null;
+        let adminSelectedSpot = null;
+        let adminSelectedBooking = null;
+
+        function openAdminModal(title, content) {
+            document.getElementById('admin-modal-title').textContent = title;
+            document.getElementById('admin-modal-content').innerHTML = content;
+            document.getElementById('admin-modal').classList.remove('hidden');
+        }
+
+        function closeAdminModal() {
+            document.getElementById('admin-modal').classList.add('hidden');
+            adminSelectedLocation = null;
+            adminSelectedSpot = null;
+            adminSelectedBooking = null;
+        }
+
+        function adminOverrideSpot() {
+            // Step 1: Select Location
+            const locationButtons = locations.map((loc, i) => `
+                <button onclick="adminSelectLocationForSpot(${loc.id})" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left flex items-center justify-between mb-2">
+                    <div>
+                        <div class="font-semibold text-white">${loc.name}</div>
+                        <div class="text-sm text-slate-400">${loc.available} available / ${loc.spots} total</div>
+                    </div>
+                    <i class="fas fa-chevron-right text-slate-500"></i>
+                </button>
+            `).join('');
+            
+            openAdminModal('Select Location', `
+                <div class="space-y-2">
+                    ${locationButtons}
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Cancel</button>
+            `);
+        }
+
+        function adminSelectLocationForSpot(locationId) {
+            adminSelectedLocation = locations.find(l => l.id === locationId);
+            const spots = allSpots[locationId];
+            
+            // Step 2: Select Spot
+            const spotButtons = spots.map((spot, i) => {
+                const statusColors = {
+                    'available': 'bg-green-500/20 text-green-400',
+                    'occupied': 'bg-red-500/20 text-red-400',
+                    'reserved': 'bg-yellow-500/20 text-yellow-400'
+                };
+                return `
+                    <button onclick="adminSelectSpotForOverride('${spot.id}', '${spot.number}')" class="w-full p-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-left flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 ${statusColors[spot.status]} rounded-lg flex items-center justify-center">
+                                <i class="fas fa-car"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold text-white">Spot ${spot.number}</div>
+                                <div class="text-xs text-slate-400 capitalize">${spot.status}</div>
+                            </div>
+                        </div>
+                        <i class="fas fa-chevron-right text-slate-500"></i>
+                    </button>
+                `;
+            }).join('');
+            
+            openAdminModal(`Select Spot at ${adminSelectedLocation.name}`, `
+                <div class="max-h-96 overflow-y-auto space-y-2">
+                    <button onclick="adminSetAllSpotsStatus()" class="w-full p-3 rounded-xl bg-purple-500/20 border border-purple-500/30 text-purple-300 font-medium mb-4">
+                        <i class="fas fa-layer-group mr-2"></i>Set All Spots Status
+                    </button>
+                    ${spotButtons}
+                </div>
+                <button onclick="adminOverrideSpot()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">
+                    <i class="fas fa-arrow-left mr-2"></i>Back
+                </button>
+            `);
+        }
+
+        function adminSelectSpotForOverride(spotId, spotNumber) {
+            adminSelectedSpot = { id: spotId, number: spotNumber };
+            
+            // Step 3: Select Status
+            openAdminModal(`Set Status for Spot ${spotNumber}`, `
+                <div class="grid grid-cols-3 gap-3">
+                    <button onclick="adminApplySpotStatus('available')" class="p-4 rounded-xl bg-green-500/20 border-2 border-green-500/30 hover:bg-green-500/30">
+                        <i class="fas fa-check text-green-400 text-2xl mb-2"></i>
+                        <div class="font-semibold text-green-300">Available</div>
+                    </button>
+                    <button onclick="adminApplySpotStatus('occupied')" class="p-4 rounded-xl bg-red-500/20 border-2 border-red-500/30 hover:bg-red-500/30">
+                        <i class="fas fa-ban text-red-400 text-2xl mb-2"></i>
+                        <div class="font-semibold text-red-300">Occupied</div>
+                    </button>
+                    <button onclick="adminApplySpotStatus('reserved')" class="p-4 rounded-xl bg-yellow-500/20 border-2 border-yellow-500/30 hover:bg-yellow-500/30">
+                        <i class="fas fa-bookmark text-yellow-400 text-2xl mb-2"></i>
+                        <div class="font-semibold text-yellow-300">Reserved</div>
+                    </button>
+                </div>
+                <button onclick="adminSelectLocationForSpot(${adminSelectedLocation.id})" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">
+                    <i class="fas fa-arrow-left mr-2"></i>Back
+                </button>
+            `);
+        }
+
+        function adminSetAllSpotsStatus() {
+            openAdminModal(`Set All Spots at ${adminSelectedLocation.name}`, `
+                <div class="grid grid-cols-3 gap-3">
+                    <button onclick="adminApplyAllSpotsStatus('available')" class="p-4 rounded-xl bg-green-500/20 border-2 border-green-500/30 hover:bg-green-500/30">
+                        <i class="fas fa-check text-green-400 text-2xl mb-2"></i>
+                        <div class="font-semibold text-green-300">All Available</div>
+                    </button>
+                    <button onclick="adminApplyAllSpotsStatus('occupied')" class="p-4 rounded-xl bg-red-500/20 border-2 border-red-500/30 hover:bg-red-500/30">
+                        <i class="fas fa-ban text-red-400 text-2xl mb-2"></i>
+                        <div class="font-semibold text-red-300">All Occupied</div>
+                    </button>
+                    <button onclick="adminApplyAllSpotsStatus('reserved')" class="p-4 rounded-xl bg-yellow-500/20 border-2 border-yellow-500/30 hover:bg-yellow-500/30">
+                        <i class="fas fa-bookmark text-yellow-400 text-2xl mb-2"></i>
+                        <div class="font-semibold text-yellow-300">All Reserved</div>
+                    </button>
+                </div>
+                <button onclick="adminSelectLocationForSpot(${adminSelectedLocation.id})" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">
+                    <i class="fas fa-arrow-left mr-2"></i>Back
+                </button>
+            `);
+        }
+
+        function adminApplySpotStatus(status) {
+            const spots = allSpots[adminSelectedLocation.id];
+            const spot = spots.find(s => s.id === adminSelectedSpot.id);
+            if (spot) {
+                spot.status = status;
+                showToast(`Spot ${adminSelectedSpot.number} set to ${status}`, 'success');
+            }
+            adminSelectedLocation.available = spots.filter(s => s.status === 'available').length;
+            loadAdminDashboard();
+            updateStats();
+            closeAdminModal();
+        }
+
+        function adminApplyAllSpotsStatus(status) {
+            const spots = allSpots[adminSelectedLocation.id];
+            spots.forEach(s => s.status = status);
+            showToast(`All spots at ${adminSelectedLocation.name} set to ${status}`, 'success');
+            adminSelectedLocation.available = spots.filter(s => s.status === 'available').length;
+            loadAdminDashboard();
+            updateStats();
+            closeAdminModal();
+        }
+
+        function adminOverrideBooking() {
+            const allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+            if (allBookings.length === 0) {
+                showToast('No bookings found', 'error');
+                return;
+            }
+            
+            const bookingButtons = allBookings.map((b, i) => {
+                const statusColors = {
+                    'confirmed': 'text-yellow-400',
+                    'checked-in': 'text-green-400',
+                    'completed': 'text-slate-400',
+                    'cancelled': 'text-red-400'
+                };
+                return `
+                    <button onclick="adminSelectBooking(${i})" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left mb-2">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="font-semibold text-white">${b.code}</div>
+                                <div class="text-sm text-slate-400">${b.plate} • ${b.location}</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-xs ${statusColors[b.status] || 'text-slate-400'} uppercase">${b.status}</div>
+                                <div class="text-sm text-slate-500">${b.amount}</div>
+                            </div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+            
+            openAdminModal('Select Booking', `
+                <div class="max-h-96 overflow-y-auto space-y-2">
+                    ${bookingButtons}
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Cancel</button>
+            `);
+        }
+
+        function adminSelectBooking(index) {
+            const allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+            adminSelectedBooking = { index, booking: allBookings[index] };
+            const b = adminSelectedBooking.booking;
+            
+            openAdminModal(`Manage Booking ${b.code}`, `
+                <div class="space-y-3 mb-4">
+                    <div class="p-3 rounded-xl bg-slate-800">
+                        <div class="text-xs text-slate-400">Plate</div>
+                        <div class="text-white font-semibold">${b.plate}</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-800">
+                        <div class="text-xs text-slate-400">Location</div>
+                        <div class="text-white font-semibold">${b.location}</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-800">
+                        <div class="text-xs text-slate-400">Status</div>
+                        <div class="text-white font-semibold capitalize">${b.status}</div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="adminCancelBooking()" class="p-3 rounded-xl bg-red-500/20 border border-red-500/30 text-red-300 font-medium">
+                        <i class="fas fa-times mr-2"></i>Cancel
+                    </button>
+                    <button onclick="adminCompleteBooking()" class="p-3 rounded-xl bg-green-500/20 border border-green-500/30 text-green-300 font-medium">
+                        <i class="fas fa-check mr-2"></i>Complete
+                    </button>
+                    <button onclick="adminEditPlate()" class="p-3 rounded-xl bg-blue-500/20 border border-blue-500/30 text-blue-300 font-medium">
+                        <i class="fas fa-edit mr-2"></i>Edit Plate
+                    </button>
+                    <button onclick="adminDeleteBooking()" class="p-3 rounded-xl bg-slate-700 text-white font-medium">
+                        <i class="fas fa-trash mr-2"></i>Delete
+                    </button>
+                </div>
+                <button onclick="adminOverrideBooking()" class="w-full mt-3 py-3 rounded-xl bg-slate-700 text-white font-medium">
+                    <i class="fas fa-arrow-left mr-2"></i>Back
+                </button>
+            `);
+        }
+
+        function adminCancelBooking() {
+            showConfirmation(
+                'Cancel Booking',
+                'Cancel this booking?',
+                'fa-times',
+                'Cancel',
+                () => {
+                    const allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+                    const booking = allBookings[adminSelectedBooking.index];
+                    booking.status = 'cancelled';
+                    
+                    // Free up the spot
+                    const locId = locations.find(l => l.name === booking.location)?.id;
+                    if (locId && allSpots[locId]) {
+                        const spot = allSpots[locId].find(s => s.number === booking.spot);
+                        if (spot) spot.status = 'available';
+                        const loc = locations.find(l => l.id === locId);
+                        if (loc) loc.available = allSpots[locId].filter(s => s.status === 'available').length;
+                    }
+                    
+                    localStorage.setItem('parkeasy_bookings', JSON.stringify(allBookings));
+                    showToast('Booking cancelled', 'success');
+                    loadAdminDashboard();
+                    updateStats();
+                    closeAdminModal();
+                }
+            );
+        }
+
+        function adminCompleteBooking() {
+            showConfirmation(
+                'Complete Booking',
+                'Mark this booking as completed?',
+                'fa-check',
+                'Complete',
+                () => {
+                    const allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+                    allBookings[adminSelectedBooking.index].status = 'completed';
+                    localStorage.setItem('parkeasy_bookings', JSON.stringify(allBookings));
+                    showToast('Booking marked as completed', 'success');
+                    loadAdminDashboard();
+                    updateStats();
+                    closeAdminModal();
+                }
+            );
+        }
+
+        function adminEditPlate() {
+            const allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+            const booking = allBookings[adminSelectedBooking.index];
+            const newPlate = prompt('Enter new plate number:', booking.plate);
+            if (newPlate && newPlate.trim()) {
+                booking.plate = newPlate.trim();
+                localStorage.setItem('parkeasy_bookings', JSON.stringify(allBookings));
+                showToast('Plate number updated', 'success');
+                adminSelectBooking(adminSelectedBooking.index);
+            }
+        }
+
+        function adminDeleteBooking() {
+            showConfirmation(
+                'Delete Booking',
+                'Delete this booking permanently?',
+                'fa-trash',
+                'Delete',
+                () => {
+                    const allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+                    allBookings.splice(adminSelectedBooking.index, 1);
+                    localStorage.setItem('parkeasy_bookings', JSON.stringify(allBookings));
+                    showToast('Booking deleted', 'success');
+                    loadAdminDashboard();
+                    updateStats();
+                    closeAdminModal();
+                }
+            );
+        }
+
+        function adminSystemSettings() {
+            openAdminModal('System Settings', `
+                <div class="space-y-3">
+                    <button onclick="adminRateSettings()" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left flex items-center justify-between">
+                        <div>
+                            <div class="font-semibold text-white"><i class="fas fa-money-bill mr-2 text-green-400"></i>Change Parking Rates</div>
+                            <div class="text-sm text-slate-400">Modify hourly rates</div>
+                        </div>
+                        <i class="fas fa-chevron-right text-slate-500"></i>
+                    </button>
+                    <button onclick="adminClearReports()" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left flex items-center justify-between">
+                        <div>
+                            <div class="font-semibold text-white"><i class="fas fa-users mr-2 text-blue-400"></i>Clear User Reports</div>
+                            <div class="text-sm text-slate-400">Delete all community reports</div>
+                        </div>
+                        <i class="fas fa-chevron-right text-slate-500"></i>
+                    </button>
+                    <button onclick="adminClearBookings()" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left flex items-center justify-between">
+                        <div>
+                            <div class="font-semibold text-white"><i class="fas fa-ticket-alt mr-2 text-yellow-400"></i>Clear All Bookings</div>
+                            <div class="text-sm text-slate-400">Delete all reservations</div>
+                        </div>
+                        <i class="fas fa-chevron-right text-slate-500"></i>
+                    </button>
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Close</button>
+            `);
+        }
+
+        function adminRateSettings() {
+            openAdminModal('Change Rates', `
+                <div class="space-y-3">
+                    <button onclick="adminChangeAllRates(10)" class="w-full p-4 rounded-xl bg-green-500/20 border border-green-500/30 text-green-300 font-medium text-left">
+                        <i class="fas fa-arrow-up mr-2"></i>Increase all rates by ₱10
+                    </button>
+                    <button onclick="adminChangeAllRates(-10)" class="w-full p-4 rounded-xl bg-red-500/20 border border-red-500/30 text-red-300 font-medium text-left">
+                        <i class="fas fa-arrow-down mr-2"></i>Decrease all rates by ₱10
+                    </button>
+                    <div class="border-t border-slate-700 pt-3">
+                        <div class="text-sm text-slate-400 mb-2">Custom rate per location:</div>
+                        ${locations.map((loc, i) => `
+                            <div class="flex items-center justify-between p-2 rounded-lg bg-slate-800 mb-2">
+                                <span class="text-white text-sm">${loc.name}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-slate-400 text-sm">₱${loc.rate}/hr</span>
+                                    <button onclick="adminSetCustomRate(${i})" class="px-3 py-1 rounded bg-blue-500 text-white text-xs">Edit</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                <button onclick="adminSystemSettings()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">
+                    <i class="fas fa-arrow-left mr-2"></i>Back
+                </button>
+            `);
+        }
+
+        function adminChangeAllRates(amount) {
+            locations.forEach(l => {
+                l.rate = Math.max(10, l.rate + amount);
+            });
+            showToast(`All rates ${amount > 0 ? 'increased' : 'decreased'} by ₱${Math.abs(amount)}`, 'success');
+            adminRateSettings();
+        }
+
+        function adminSetCustomRate(index) {
+            const newRate = prompt('Enter new hourly rate:', locations[index].rate);
+            if (newRate && !isNaN(newRate) && newRate >= 10) {
+                locations[index].rate = parseInt(newRate);
+                showToast('Rate updated', 'success');
+                adminRateSettings();
+            } else if (newRate) {
+                showToast('Invalid rate (minimum ₱10)', 'error');
+            }
+        }
+
+        function adminClearReports() {
+            showConfirmation(
+                'Clear Reports',
+                'Clear all user reports?',
+                'fa-trash',
+                'Clear',
+                () => {
+                    userReports = {};
+                    localStorage.removeItem('parkeasy_user_reports');
+                    showToast('All user reports cleared', 'success');
+                    closeAdminModal();
+                }
+            );
+        }
+
+        function adminClearBookings() {
+            showConfirmation(
+                'Clear All Bookings',
+                'WARNING: This will delete ALL bookings. Are you sure?',
+                'fa-trash',
+                'Clear All',
+                () => {
+                    localStorage.removeItem('parkeasy_bookings');
+                    showToast('All bookings cleared', 'success');
+                    loadAdminDashboard();
+                    closeAdminModal();
+                }
+            );
+        }
+
+        function adminResetSystem() {
+            showConfirmation(
+                'Reset System',
+                'WARNING: This will reset the entire system to defaults. All bookings, user reports, and custom settings will be lost. Are you sure?',
+                'fa-exclamation-triangle',
+                'Reset',
+                () => {
+                    // Reset all data
+                    localStorage.removeItem('parkeasy_bookings');
+                    localStorage.removeItem('parkeasy_user_reports');
+                    localStorage.removeItem('parkeasy_favorites');
+                    localStorage.removeItem('parkeasy_activities');
+                    localStorage.removeItem('worker_updates');
+                    localStorage.removeItem('parkeasy_employee_location');
+                    
+                    // Reset spots to default
+                    Object.keys(allSpots).forEach(locId => {
+                        allSpots[locId].forEach((spot, i) => {
+                            spot.status = i % 3 === 0 ? 'occupied' : i % 5 === 0 ? 'reserved' : 'available';
+                            spot.userReported = false;
+                        });
+                    });
+                    
+                    // Reset locations
+                    locations.forEach(loc => {
+                        loc.available = allSpots[loc.id].filter(s => s.status === 'available').length;
+                    });
+                    
+                    showToast('System reset complete', 'success');
+                    loadAdminDashboard();
+                    updateStats();
+                    closeAdminModal();
+                }
+            );
+        }
+
+        // ==================== WORKER OVERRIDE FUNCTIONS ====================
+        function workerOverrideSpot() {
+            const loc = locations.find(l => l.name === selectedEmployeeLocation) || locations[0];
+            const spots = allSpots[loc.id];
+            
+            const spotButtons = spots.slice(0, 20).map((spot) => {
+                const statusColors = {
+                    'available': 'bg-green-500/20 text-green-400',
+                    'occupied': 'bg-red-500/20 text-red-400',
+                    'reserved': 'bg-yellow-500/20 text-yellow-400'
+                };
+                return `
+                    <button onclick="workerSetSpotStatus('${loc.id}', '${spot.id}', '${spot.number}')" class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-left">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 ${statusColors[spot.status]} rounded-lg flex items-center justify-center text-xs">
+                                <i class="fas fa-car"></i>
+                            </div>
+                            <div>
+                                <div class="text-sm font-semibold text-white">Spot ${spot.number}</div>
+                                <div class="text-xs text-slate-400 capitalize">${spot.status}</div>
+                            </div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+            
+            openAdminModal(`Override Spots at ${loc.name}`, `
+                <div class="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto">
+                    ${spotButtons}
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Close</button>
+            `);
+        }
+
+        function workerSetSpotStatus(locId, spotId, spotNumber) {
+            openAdminModal(`Set Spot ${spotNumber}`, `
+                <div class="grid grid-cols-3 gap-3">
+                    <button onclick="workerApplySpotStatus('${locId}', '${spotId}', 'available')" class="p-4 rounded-xl bg-green-500/20 border-2 border-green-500/30 hover:bg-green-500/30">
+                        <i class="fas fa-check text-green-400 text-xl mb-2"></i>
+                        <div class="font-semibold text-green-300 text-sm">Available</div>
+                    </button>
+                    <button onclick="workerApplySpotStatus('${locId}', '${spotId}', 'occupied')" class="p-4 rounded-xl bg-red-500/20 border-2 border-red-500/30 hover:bg-red-500/30">
+                        <i class="fas fa-ban text-red-400 text-xl mb-2"></i>
+                        <div class="font-semibold text-red-300 text-sm">Occupied</div>
+                    </button>
+                    <button onclick="workerApplySpotStatus('${locId}', '${spotId}', 'reserved')" class="p-4 rounded-xl bg-yellow-500/20 border-2 border-yellow-500/30 hover:bg-yellow-500/30">
+                        <i class="fas fa-bookmark text-yellow-400 text-xl mb-2"></i>
+                        <div class="font-semibold text-yellow-300 text-sm">Reserved</div>
+                    </button>
+                </div>
+                <button onclick="workerOverrideSpot()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">
+                    <i class="fas fa-arrow-left mr-2"></i>Back
+                </button>
+            `);
+        }
+
+        function workerApplySpotStatus(locId, spotId, status) {
+            const spots = allSpots[locId];
+            const spot = spots.find(s => s.id === spotId);
+            if (spot) {
+                spot.status = status;
+                showToast(`Spot ${spot.number} set to ${status}`, 'success');
+                
+                // Update location availability
+                const loc = locations.find(l => l.id === locId);
+                if (loc) {
+                    loc.available = spots.filter(s => s.status === 'available').length;
+                }
+                
+                // Increment worker update count
+                workerUpdateCount++;
+                localStorage.setItem('worker_updates', workerUpdateCount);
+                document.getElementById('worker-updates').textContent = workerUpdateCount;
+                
+                updateStats();
+            }
+            closeAdminModal();
+        }
+
+        function workerViewAllSpots() {
+            const loc = locations.find(l => l.name === selectedEmployeeLocation) || locations[0];
+            const spots = allSpots[loc.id];
+            
+            const available = spots.filter(s => s.status === 'available').length;
+            const occupied = spots.filter(s => s.status === 'occupied').length;
+            const reserved = spots.filter(s => s.status === 'reserved').length;
+            
+            const spotGrid = spots.map((spot) => {
+                const colors = {
+                    'available': 'bg-green-500',
+                    'occupied': 'bg-red-500',
+                    'reserved': 'bg-yellow-500'
+                };
+                return `
+                    <div class="aspect-square ${colors[spot.status]} rounded-lg flex items-center justify-center text-white text-xs font-bold">
+                        ${spot.number}
+                    </div>
+                `;
+            }).join('');
+            
+            openAdminModal(`${loc.name} - All Spots`, `
+                <div class="flex justify-between mb-4 text-sm">
+                    <span class="text-green-400">${available} Available</span>
+                    <span class="text-red-400">${occupied} Occupied</span>
+                    <span class="text-yellow-400">${reserved} Reserved</span>
+                </div>
+                <div class="grid grid-cols-5 gap-2 max-h-64 overflow-y-auto">
+                    ${spotGrid}
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Close</button>
+            `);
+        }
+
+        function workerQuickReserve() {
+            const loc = locations.find(l => l.name === selectedEmployeeLocation) || locations[0];
+            const spots = allSpots[loc.id];
+            const availableSpots = spots.filter(s => s.status === 'available').slice(0, 10);
+            
+            if (availableSpots.length === 0) {
+                showToast('No available spots to reserve', 'error');
+                return;
+            }
+            
+            const spotButtons = availableSpots.map((spot) => `
+                <button onclick="workerReserveSpot('${loc.id}', '${spot.id}', '${spot.number}')" class="p-3 rounded-xl bg-green-500/20 border border-green-500/30 hover:bg-green-500/30 text-left">
+                    <div class="flex items-center gap-2">
+                        <i class="fas fa-parking text-green-400"></i>
+                        <span class="text-white font-semibold">Spot ${spot.number}</span>
+                    </div>
+                </button>
+            `).join('');
+            
+            openAdminModal(`Quick Reserve at ${loc.name}`, `
+                <div class="space-y-2 max-h-80 overflow-y-auto">
+                    ${spotButtons}
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Cancel</button>
+            `);
+        }
+
+        function workerReserveSpot(locId, spotId, spotNumber) {
+            const spots = allSpots[locId];
+            const spot = spots.find(s => s.id === spotId);
+            if (spot) {
+                spot.status = 'reserved';
+                showToast(`Spot ${spotNumber} reserved`, 'success');
+                
+                const loc = locations.find(l => l.id === locId);
+                if (loc) {
+                    loc.available = spots.filter(s => s.status === 'available').length;
+                }
+                
+                workerUpdateCount++;
+                localStorage.setItem('worker_updates', workerUpdateCount);
+                document.getElementById('worker-updates').textContent = workerUpdateCount;
+                
+                updateStats();
+            }
+            closeAdminModal();
+        }
+
+        function workerReportIssue() {
+            openAdminModal('Report Issue', `
+                <div class="space-y-3">
+                    <button onclick="workerSubmitIssue('maintenance')" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left">
+                        <i class="fas fa-tools text-orange-400 mr-3"></i>
+                        <span class="text-white">Maintenance Needed</span>
+                    </button>
+                    <button onclick="workerSubmitIssue('security')" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left">
+                        <i class="fas fa-shield-alt text-red-400 mr-3"></i>
+                        <span class="text-white">Security Concern</span>
+                    </button>
+                    <button onclick="workerSubmitIssue('payment')" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left">
+                        <i class="fas fa-credit-card text-blue-400 mr-3"></i>
+                        <span class="text-white">Payment System Issue</span>
+                    </button>
+                    <button onclick="workerSubmitIssue('other')" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left">
+                        <i class="fas fa-question-circle text-slate-400 mr-3"></i>
+                        <span class="text-white">Other Issue</span>
+                    </button>
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Cancel</button>
+            `);
+        }
+
+        function workerSubmitIssue(type) {
+            const loc = locations.find(l => l.name === selectedEmployeeLocation) || locations[0];
+            const issues = JSON.parse(localStorage.getItem('parkeasy_worker_issues') || '[]');
+            issues.push({
+                type,
+                location: loc.name,
+                time: new Date().toISOString(),
+                status: 'pending'
+            });
+            localStorage.setItem('parkeasy_worker_issues', JSON.stringify(issues));
+            showToast('Issue reported to admin', 'success');
+            closeAdminModal();
+        }
+
+        // ==================== DRIVER FUNCTIONS ====================
+        function driverReportFull() {
+            const locButtons = locations.map((loc, i) => `
+                <button onclick="driverSubmitReport('${loc.id}', 'full')" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left flex items-center justify-between">
+                    <div>
+                        <div class="font-semibold text-white">${loc.name}</div>
+                        <div class="text-sm text-slate-400">${loc.available} spots available</div>
+                    </div>
+                    <i class="fas fa-chevron-right text-slate-500"></i>
+                </button>
+            `).join('');
+            
+            openAdminModal('Report Parking Full', `
+                <p class="text-slate-400 mb-4">Select location that appears full:</p>
+                <div class="space-y-2 max-h-80 overflow-y-auto">
+                    ${locButtons}
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Cancel</button>
+            `);
+        }
+
+        function driverReportAvailable() {
+            const locButtons = locations.map((loc, i) => `
+                <button onclick="driverSubmitReport('${loc.id}', 'available')" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left flex items-center justify-between">
+                    <div>
+                        <div class="font-semibold text-white">${loc.name}</div>
+                        <div class="text-sm text-slate-400">${loc.available} spots available</div>
+                    </div>
+                    <i class="fas fa-chevron-right text-slate-500"></i>
+                </button>
+            `).join('');
+            
+            openAdminModal('Report Spots Available', `
+                <p class="text-slate-400 mb-4">Select location with available spots:</p>
+                <div class="space-y-2 max-h-80 overflow-y-auto">
+                    ${locButtons}
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Cancel</button>
+            `);
+        }
+
+        function driverSubmitReport(locId, type) {
+            const loc = locations.find(l => l.id === locId);
+            if (!loc) return;
+            
+            // Add to user reports
+            if (!userReports[locId]) userReports[locId] = [];
+            userReports[locId].push({
+                type: type === 'full' ? 'spots_full' : 'spots_available',
+                time: new Date().toISOString(),
+                user: 'driver'
+            });
+            localStorage.setItem('parkeasy_user_reports', JSON.stringify(userReports));
+            
+            showToast(`Reported ${loc.name} as ${type === 'full' ? 'full' : 'having spots available'}`, 'success');
+            closeAdminModal();
+        }
+
+        function driverEmergencyHelp() {
+            openAdminModal('Emergency Help', `
+                <div class="space-y-3">
+                    <a href="tel:911" class="block w-full p-4 rounded-xl bg-red-500/20 border border-red-500/30 text-center">
+                        <i class="fas fa-phone-alt text-red-400 text-2xl mb-2"></i>
+                        <div class="font-semibold text-red-300">Call 911</div>
+                        <div class="text-xs text-red-400">Emergency Services</div>
+                    </a>
+                    <button onclick="driverCallSecurity()" class="w-full p-4 rounded-xl bg-blue-500/20 border border-blue-500/30 text-center">
+                        <i class="fas fa-shield-alt text-blue-400 text-2xl mb-2"></i>
+                        <div class="font-semibold text-blue-300">Call Security</div>
+                        <div class="text-xs text-blue-400">Parking Security</div>
+                    </button>
+                    <button onclick="driverRoadsideAssistance()" class="w-full p-4 rounded-xl bg-yellow-500/20 border border-yellow-500/30 text-center">
+                        <i class="fas fa-wrench text-yellow-400 text-2xl mb-2"></i>
+                        <div class="font-semibold text-yellow-300">Roadside Help</div>
+                        <div class="text-xs text-yellow-400">Tow/Tire/Jumpstart</div>
+                    </button>
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Close</button>
+            `);
+        }
+
+        function driverCallSecurity() {
+            showToast('Connecting to parking security...', 'success');
+            closeAdminModal();
+            setTimeout(() => {
+                alert('Mock: Calling Security Hotline\n\nIn production, this would initiate a call to the parking facility security.');
+            }, 500);
+        }
+
+        function driverRoadsideAssistance() {
+            showToast('Requesting roadside assistance...', 'success');
+            closeAdminModal();
+            setTimeout(() => {
+                alert('Mock: Roadside Assistance Requested\n\nA service vehicle has been dispatched to your location.\nETA: 15-20 minutes');
+            }, 500);
+        }
+
+        function driverFeedback() {
+            openAdminModal('Send Feedback', `
+                <div class="space-y-3">
+                    <button onclick="driverSubmitFeedback('app_issue')" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left">
+                        <i class="fas fa-bug text-red-400 mr-3"></i>
+                        <span class="text-white">App Issue / Bug</span>
+                    </button>
+                    <button onclick="driverSubmitFeedback('suggestion')" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left">
+                        <i class="fas fa-lightbulb text-yellow-400 mr-3"></i>
+                        <span class="text-white">Feature Suggestion</span>
+                    </button>
+                    <button onclick="driverSubmitFeedback('complaint')" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left">
+                        <i class="fas fa-frown text-orange-400 mr-3"></i>
+                        <span class="text-white">Complaint</span>
+                    </button>
+                    <button onclick="driverSubmitFeedback('praise')" class="w-full p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-left">
+                        <i class="fas fa-smile text-green-400 mr-3"></i>
+                        <span class="text-white">Praise / Compliment</span>
+                    </button>
+                </div>
+                <button onclick="closeAdminModal()" class="w-full mt-4 py-3 rounded-xl bg-slate-700 text-white font-medium">Cancel</button>
+            `);
+        }
+
+        function driverSubmitFeedback(type) {
+            const feedback = prompt('Please describe your feedback:');
+            if (feedback && feedback.trim()) {
+                const allFeedback = JSON.parse(localStorage.getItem('parkeasy_feedback') || '[]');
+                allFeedback.push({
+                    type,
+                    message: feedback.trim(),
+                    time: new Date().toISOString(),
+                    user: currentUser?.email || 'anonymous'
+                });
+                localStorage.setItem('parkeasy_feedback', JSON.stringify(allFeedback));
+                showToast('Feedback sent. Thank you!', 'success');
+                closeAdminModal();
+            }
+        }
+
+        // ==================== WORKER INTERFACE ====================
+        let selectedEmployeeLocation = localStorage.getItem('parkeasy_employee_location') || locations[0].name;
+        let workerLocationToggle = false;
+        let workerStartTime = Date.now();
+        let workerUpdateCount = parseInt(localStorage.getItem('worker_updates') || '12');
+
+        function initWorkerInterface() {
+            // Update time every second
+            setInterval(updateWorkerTime, 1000);
+            updateWorkerTime();
+            updateWorkerShiftTime();
+            setInterval(updateWorkerShiftTime, 60000); // Update every minute
+            
+            // Load worker location
+            const loc = locations.find(l => l.name === selectedEmployeeLocation) || locations[0];
+            document.getElementById('worker-location-name').textContent = loc.name;
+            document.getElementById('worker-loc-switcher').textContent = loc.name;
+            
+            // Update stats
+            document.getElementById('worker-updates').textContent = workerUpdateCount;
+            
+            renderWorkerPending();
+            renderWorkerDriverReports();
+            addWorkerLog('System initialized', 'info');
+        }
+
+        function updateWorkerTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-US', { hour12: false });
+            const el = document.getElementById('worker-time');
+            if (el) el.textContent = timeStr;
+        }
+
+        function updateWorkerShiftTime() {
+            const elapsed = (Date.now() - workerStartTime) / 1000 / 60 / 60; // hours
+            const hours = Math.floor(elapsed);
+            const minutes = Math.floor((elapsed - hours) * 60 / 10) / 10;
+            const el = document.getElementById('worker-shift');
+            if (el) el.textContent = `${hours + minutes}h`;
+        }
+
+        function toggleWorkerLocation() {
+            workerLocationToggle = !workerLocationToggle;
+            const dot = document.getElementById('worker-loc-dot');
+            const toggle = document.getElementById('worker-loc-toggle');
+            
+            if (workerLocationToggle) {
+                dot.style.transform = 'translateX(20px)';
+                toggle.classList.remove('bg-slate-200');
+                toggle.classList.add('bg-blue-500');
+                // Show location picker
+                showLocationPicker();
+            } else {
+                dot.style.transform = 'translateX(0)';
+                toggle.classList.add('bg-slate-200');
+                toggle.classList.remove('bg-blue-500');
+            }
+        }
+
+        function showLocationPicker() {
+            const locNames = locations.map((l, i) => `${i + 1}. ${l.name}`).join('\n');
+            const choice = prompt(`Select location:\n${locNames}\n\nEnter number:`);
+            if (choice && locations[parseInt(choice) - 1]) {
+                selectedEmployeeLocation = locations[parseInt(choice) - 1].name;
+                localStorage.setItem('parkeasy_employee_location', selectedEmployeeLocation);
+                document.getElementById('worker-location-name').textContent = selectedEmployeeLocation;
+                document.getElementById('worker-loc-switcher').textContent = selectedEmployeeLocation;
+                addWorkerLog(`Location switched to ${selectedEmployeeLocation}`, 'success');
+                renderWorkerPending();
+                renderWorkerDriverReports();
+            }
+            // Reset toggle
+            setTimeout(() => {
+                workerLocationToggle = false;
+                document.getElementById('worker-loc-dot').style.transform = 'translateX(0)';
+                document.getElementById('worker-loc-toggle').classList.add('bg-slate-200');
+                document.getElementById('worker-loc-toggle').classList.remove('bg-blue-500');
+            }, 300);
+        }
+
+        function quickStatusUpdate(status) {
+            const messages = {
+                'full': 'Parking FULL',
+                'limited': 'Parking LIMITED',
+                'available': 'Parking OPEN'
+            };
+            showToast(messages[status], status === 'full' ? 'error' : status === 'limited' ? 'warning' : 'success');
+            workerUpdateCount++;
+            localStorage.setItem('worker_updates', workerUpdateCount);
+            document.getElementById('worker-updates').textContent = workerUpdateCount;
+            addWorkerLog(`Status updated: ${messages[status]}`, status === 'full' ? 'error' : 'info');
+        }
+
+        function refreshCCTV() {
+            showToast('CCTV feeds refreshed', 'success');
+            addWorkerLog('CCTV feed refreshed', 'info');
+        }
+
+        function addWorkerLog(message, type = 'info') {
+            const container = document.getElementById('worker-system-log');
+            if (!container) return;
+            
+            const colors = {
+                'info': 'text-blue-400',
+                'success': 'text-green-400',
+                'error': 'text-red-400',
+                'warning': 'text-yellow-400'
+            };
+            
+            const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+            const logEntry = document.createElement('div');
+            logEntry.className = colors[type];
+            logEntry.innerHTML = `> [${time}] ${message}`;
+            container.insertBefore(logEntry, container.firstChild);
+            
+            // Keep only last 10 entries
+            while (container.children.length > 10) {
+                container.removeChild(container.lastChild);
+            }
+            
+            // Update count
+            document.getElementById('log-count').textContent = container.children.length;
+        }
+
+        function clearWorkerLog() {
+            const container = document.getElementById('worker-system-log');
+            if (container) {
+                container.innerHTML = '<div class="text-slate-500">> Log cleared</div>';
+                document.getElementById('log-count').textContent = '0';
+            }
+        }
+
+        function renderWorkerPending() {
+            const allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+            const pending = allBookings.filter(b => 
+                b.status === 'confirmed' && 
+                (!selectedEmployeeLocation || b.location === selectedEmployeeLocation)
+            );
+            
+            document.getElementById('pending-count').textContent = pending.length;
+            
+            const container = document.getElementById('worker-pending-list');
+            if (pending.length === 0) {
+                container.innerHTML = '<div class="text-sm text-slate-400 text-center py-4">No pending check-ins</div>';
+                return;
+            }
+            
+            container.innerHTML = pending.slice(0, 3).map(b => `
+                <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+                    <div class="w-10 h-10 bg-yellow-100 rounded-full flex items-center justify-center">
+                        <i class="fas fa-ticket-alt text-yellow-600 text-sm"></i>
+                    </div>
+                    <div class="flex-1">
+                        <div class="font-semibold text-sm text-slate-800">${b.plate}</div>
+                        <div class="text-xs text-slate-400">Spot ${b.spot} • ${b.vehicle}</div>
+                    </div>
+                    <button onclick="checkInBooking(${b.id})" class="px-3 py-1 bg-green-500 text-white rounded-lg text-xs font-semibold">Check In</button>
+                </div>
+            `).join('');
+        }
+
+        function renderWorkerDriverReports() {
+            const allReports = JSON.parse(localStorage.getItem('parkeasy_user_reports') || '{}');
+            const reportsArray = Object.values(allReports).sort((a, b) => 
+                new Date(b.reportedAt) - new Date(a.reportedAt)
+            ).slice(0, 5);
+            
+            document.getElementById('driver-reports-count').textContent = reportsArray.length;
+            
+            const container = document.getElementById('worker-driver-reports-list');
+            if (reportsArray.length === 0) {
+                container.innerHTML = '<div class="text-sm text-slate-400 text-center py-4">No driver reports yet</div>';
+                return;
+            }
+            
+            container.innerHTML = reportsArray.map(report => {
+                const timeAgo = getTimeAgo(new Date(report.reportedAt));
+                const statusColors = {
+                    'full': 'text-red-400',
+                    'available': 'text-green-400'
+                };
+                const statusIcons = {
+                    'full': 'fa-times-circle',
+                    'available': 'fa-check-circle'
+                };
+                return `
+                    <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+                        <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-user ${statusColors[report.status]} text-sm"></i>
+                        </div>
+                        <div class="flex-1">
+                            <div class="font-semibold text-sm text-slate-800">${report.reportedBy}</div>
+                            <div class="text-xs text-slate-400">reported ${report.locationId ? locations.find(l => l.id == report.locationId)?.name || 'Unknown' : 'Unknown'}</div>
+                        </div>
+                        <div class="text-right">
+                            <i class="fas ${statusIcons[report.status]} ${statusColors[report.status]}"></i>
+                            <div class="text-xs text-slate-400">${timeAgo}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== BACKWARD COMPATIBILITY ====================
+        function initEmployeeLocationSelector() {
+            // For old code compatibility
+        }
+        function changeEmployeeLocation(locationName) {
+            selectedEmployeeLocation = locationName;
+            localStorage.setItem('parkeasy_employee_location', locationName);
+        }
+        function updateEmployeeLocationInfo() {}
+        function loadEmployeeDashboard() {
+            initWorkerInterface();
+        }
+
+        function checkInBooking(bookingId) {
+            const allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+            const booking = allBookings.find(b => b.id === bookingId);
+            
+            if (booking) {
+                showConfirmation(
+                    'Check In Vehicle',
+                    `Check in vehicle ${booking.plate} at ${booking.location}?`,
+                    'fa-sign-in-alt',
+                    'Check In',
+                    () => {
+                        booking.status = 'checked-in';
+                        booking.checkInTime = new Date().toISOString();
+                        localStorage.setItem('parkeasy_bookings', JSON.stringify(allBookings));
+                        
+                        // Update spot status to occupied
+                        const locId = locations.find(l => l.name === booking.location)?.id;
+                        if (locId && allSpots[locId]) {
+                            const spot = allSpots[locId].find(s => s.number === booking.spot);
+                            if (spot) spot.status = 'occupied';
+                        }
+                        
+                        // Add to activities with location
+                        addActivity('in', booking.plate, booking.location, booking.spot);
+                        
+                        showToast(`Vehicle ${booking.plate} checked in at ${booking.location}!`, 'success');
+                        loadEmployeeDashboard();
+                        updateStats();
+                    }
+                );
+            }
+        }
+
+        function checkOutBooking(bookingId) {
+            const allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+            const booking = allBookings.find(b => b.id === bookingId);
+            
+            if (booking) {
+                showConfirmation(
+                    'Check Out Vehicle',
+                    `Check out vehicle ${booking.plate} from ${booking.location}?`,
+                    'fa-sign-out-alt',
+                    'Check Out',
+                    () => {
+                        booking.status = 'completed';
+                        booking.checkOutTime = new Date().toISOString();
+                        localStorage.setItem('parkeasy_bookings', JSON.stringify(allBookings));
+                        
+                        // Free up the spot
+                        const locId = locations.find(l => l.name === booking.location)?.id;
+                        if (locId && allSpots[locId]) {
+                            const spot = allSpots[locId].find(s => s.number === booking.spot);
+                            if (spot) spot.status = 'available';
+                            
+                            // Update location available count
+                            const loc = locations.find(l => l.id === locId);
+                            if (loc) loc.available = allSpots[locId].filter(s => s.status === 'available').length;
+                        }
+                        
+                        // Add to activities with location
+                        addActivity('out', booking.plate, booking.location, booking.spot);
+                        
+                        showToast(`Vehicle ${booking.plate} checked out from ${booking.location}!`, 'success');
+                        loadEmployeeDashboard();
+                        updateStats();
+                    }
+                );
+            }
+        }
+
+        function addActivity(type, plate, location = '', spot = '') {
+            const activities = JSON.parse(localStorage.getItem('parkeasy_activities') || '[]');
+            activities.unshift({
+                type,
+                plate,
+                location,
+                spot,
+                time: new Date().toLocaleString()
+            });
+            // Keep only last 20
+            if (activities.length > 20) activities.pop();
+            localStorage.setItem('parkeasy_activities', JSON.stringify(activities));
+        }
+
+        function showCheckInModal() {
+            const plate = prompt('Enter vehicle plate number (or leave blank to see pending bookings):');
+            if (plate) {
+                // Check if there's a booking for this plate
+                const allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+                const booking = allBookings.find(b => b.plate.toLowerCase() === plate.toLowerCase() && b.status === 'confirmed');
+                
+                if (booking) {
+                    checkInBooking(booking.id);
+                } else {
+                    // Walk-in customer (no booking) - use selected location or ask
+                    let location = selectedEmployeeLocation;
+                    if (!location) {
+                        location = prompt('Which location?\n' + locations.map(l => l.name).join('\n'));
+                        if (!location || !locations.find(l => l.name.toLowerCase() === location.toLowerCase())) {
+                            showToast('Please select a valid location', 'error');
+                            return;
+                        }
+                        // Find proper case location name
+                        location = locations.find(l => l.name.toLowerCase() === location.toLowerCase()).name;
+                    }
+                    
+                    // For walk-ins, ask for spot number or auto-assign
+                    const spot = prompt('Enter spot number (e.g., A001):') || 'WALK';
+                    
+                    addActivity('in', plate.toUpperCase(), location, spot);
+                    showToast(`Walk-in: ${plate.toUpperCase()} checked in at ${location}!`, 'success');
+                    loadEmployeeDashboard();
+                }
+            } else {
+                loadEmployeeDashboard(); // Just refresh to show pending bookings
+            }
+        }
+
+        function showCheckOutModal() {
+            const plate = prompt('Enter vehicle plate number:');
+            if (plate) {
+                let allBookings = JSON.parse(localStorage.getItem('parkeasy_bookings') || '[]');
+                
+                // Filter by selected location if any
+                let searchBookings = allBookings;
+                if (selectedEmployeeLocation) {
+                    searchBookings = allBookings.filter(b => b.location === selectedEmployeeLocation);
+                }
+                
+                const booking = searchBookings.find(b => b.plate.toLowerCase() === plate.toLowerCase() && b.status === 'checked-in');
+                
+                if (booking) {
+                    checkOutBooking(booking.id);
+                } else {
+                    // Check if at other location
+                    const otherBooking = allBookings.find(b => b.plate.toLowerCase() === plate.toLowerCase() && b.status === 'checked-in');
+                    if (otherBooking) {
+                        showToast(`Vehicle at ${otherBooking.location}. Please switch to that location.`, 'warning');
+                    } else {
+                        showToast(`No active booking found for ${plate.toUpperCase()}`, 'error');
+                    }
+                }
+            }
+        }
+
+        function updateStats() {
+            const totalSpots = locations.reduce((sum, l) => sum + l.spots, 0);
+            const totalAvailable = locations.reduce((sum, l) => sum + l.available, 0);
+            
+            document.getElementById('total-spots').textContent = totalSpots;
+            document.getElementById('available-spots').textContent = totalAvailable;
+        }
+
+        // ==================== INIT ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            // Register Service Worker
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('sw.js').catch(err => console.log('SW registration failed'));
+            }
+            
+            // Theme - Initialize with proper fallback
+            initTheme();
+
+            initMaps();
+            renderLocations();
+            updateStats();
+            
+            // Always start at login page for fresh session
+            // User can login to restore their session from localStorage
+            showPage('login');
+            
+            // Initialize navigation for non-logged in users
+            updateNavigationForRole(null);
+            
+            // Initialize language selector
+            const langSelector = document.getElementById('language-selector');
+            if (langSelector) {
+                langSelector.value = currentLanguage;
+            }
+            updateAllText();
+            
+            // If user was previously logged in, update UI accordingly
+            // but stay on login page until they explicitly log in
+            if (currentUser) {
+                applyRoleTheme(currentUser.role);
+                updateAuthUI();
+            }
+            
+            // Pull to refresh
+            initPullToRefresh();
+
+            // Search filter
+            document.getElementById('search-locations')?.addEventListener('input', (e) => {
+                const query = e.target.value.toLowerCase();
+                document.querySelectorAll('#locations-list > div').forEach(item => {
+                    const text = item.textContent.toLowerCase();
+                    item.style.display = text.includes(query) ? 'block' : 'none';
+                });
+            });
+
+            // Simulate real-time updates
+            setInterval(() => {
+                locations.forEach(loc => {
+                    // Randomly update 1-2 spots
+                    const spots = allSpots[loc.id];
+                    const numUpdates = Math.floor(Math.random() * 2) + 1;
+                    for (let i = 0; i < numUpdates; i++) {
+                        const spot = spots[Math.floor(Math.random() * spots.length)];
+                        const rand = Math.random();
+                        spot.status = rand > 0.6 ? 'available' : (rand > 0.3 ? 'occupied' : 'reserved');
+                    }
+                    loc.available = spots.filter(s => s.status === 'available').length;
+                });
+                
+                if (selectedLocation) {
+                    const available = allSpots[selectedLocation.id].filter(s => s.status === 'available').length;
+                    document.getElementById('selected-available').textContent = available;
+                    renderSpots(selectedLocation.id);
+                }
+            }, 10000); // Update every 10 seconds
+        });
+        // Pull to refresh
+        let pullStartY = 0;
+        let pullCurrentY = 0;
+        let isPulling = false;
+        
+        function initPullToRefresh() {
+            const indicator = document.getElementById('pull-indicator');
+            
+            document.addEventListener('touchstart', (e) => {
+                if (window.scrollY === 0) {
+                    pullStartY = e.touches[0].clientY;
+                    isPulling = true;
+                }
+            }, { passive: true });
+            
+            document.addEventListener('touchmove', (e) => {
+                if (!isPulling) return;
+                pullCurrentY = e.touches[0].clientY;
+                const diff = pullCurrentY - pullStartY;
+                
+                if (diff > 0 && diff < 100) {
+                    indicator.style.transform = `translateY(${diff}px)`;
+                    indicator.style.opacity = diff / 100;
+                }
+            }, { passive: true });
+            
+            document.addEventListener('touchend', () => {
+                if (!isPulling) return;
+                const diff = pullCurrentY - pullStartY;
+                
+                if (diff > 80) {
+                    indicator.style.transform = 'translateY(60px)';
+                    location.reload();
+                } else {
+                    indicator.style.transform = 'translateY(0)';
+                    indicator.style.opacity = '0';
+                }
+                isPulling = false;
+            });
+        }
+        
+        // Swipe navigation
+        let touchStartX = 0;
+        let touchEndX = 0;
+        
+        document.addEventListener('touchstart', e => {
+            touchStartX = e.changedTouches[0].screenX;
+        }, { passive: true });
+        
+        document.addEventListener('touchend', e => {
+            touchEndX = e.changedTouches[0].screenX;
+            handleSwipe();
+        }, { passive: true });
+        
+        function handleSwipe() {
+            const pages = ['home', 'find', 'bookings'];
+            const currentPage = document.querySelector('.page.active').id.replace('page-', '');
+            const currentIndex = pages.indexOf(currentPage);
+            
+            if (touchEndX < touchStartX - 100 && currentIndex < pages.length - 1) {
+                // Swipe left - next page
+                showPage(pages[currentIndex + 1]);
+            }
+            if (touchEndX > touchStartX + 100 && currentIndex > 0) {
+                // Swipe right - previous page
+                showPage(pages[currentIndex - 1]);
+            }
+        }
+
+        // ==================== CONFIRMATION MODAL ====================
+        let pendingConfirmationAction = null;
+
+        function showConfirmation(title, message, icon = 'fa-question-circle', confirmText = 'Confirm', onConfirm = null) {
+            const modal = document.getElementById('confirmation-modal');
+            const titleEl = document.getElementById('confirmation-title');
+            const messageEl = document.getElementById('confirmation-message');
+            const iconEl = document.getElementById('confirmation-icon');
+            const confirmBtn = document.getElementById('confirm-btn');
+            
+            titleEl.textContent = title;
+            messageEl.textContent = message;
+            iconEl.className = `fas ${icon} text-2xl`;
+            confirmBtn.textContent = confirmText;
+            
+            pendingConfirmationAction = onConfirm;
+            
+            modal.classList.remove('hidden');
+        }
+
+        function closeConfirmationModal() {
+            const modal = document.getElementById('confirmation-modal');
+            modal.classList.add('hidden');
+            pendingConfirmationAction = null;
+        }
+
+        function confirmAction() {
+            if (pendingConfirmationAction) {
+                pendingConfirmationAction();
+            }
+            closeConfirmationModal();
+        }
+    </script>
+    
+    <!-- Confirmation Modal -->
+    <div id="confirmation-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="confirmation-title">
+        <div class="glass rounded-2xl p-6 max-w-md w-full shadow-2xl">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
+                    <i class="fas fa-question-circle text-blue-500 text-2xl" id="confirmation-icon"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-800 dark:text-white" id="confirmation-title" data-i18n="confirmAction">Confirm Action</h3>
+            </div>
+            <p class="text-slate-600 dark:text-slate-300 mb-6" id="confirmation-message" data-i18n="areYouSure">Are you sure you want to proceed?</p>
+            <div class="flex gap-3">
+                <button onclick="closeConfirmationModal()" class="flex-1 py-3 bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-white font-semibold rounded-xl hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors">
+                    <span data-i18n="cancel">Cancel</span>
+                </button>
+                <button onclick="confirmAction()" id="confirm-btn" class="flex-1 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors">
+                    <span data-i18n="confirm">Confirm</span>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Bottom Navigation (Mobile) -->
+    <nav class="bottom-nav" role="navigation" aria-label="Mobile navigation">
+        <button onclick="showPage('login')" class="bottom-nav-item active" data-page="login" aria-label="Login page" aria-current="page">
+            <i class="fas fa-sign-in-alt" aria-hidden="true"></i>
+            <span data-i18n="login">Login</span>
+        </button>
+    </nav>
+</body>
+</html>
